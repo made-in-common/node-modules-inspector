@@ -3,6 +3,11 @@ import type { ListPackageDependenciesOptions, ListPackageDependenciesRawResult, 
 import { dirname, relative } from 'pathe'
 import { x } from 'tinyexec'
 import { CLUSTER_DEP_DEV, CLUSTER_DEP_OPTIONAL, CLUSTER_DEP_PROD } from '../../constants'
+import {
+  getNpmVersionFromDisk,
+  resolveNpmRootFromDisk,
+  tryListNpmDependenciesFromLockfile,
+} from './lockfile'
 
 type NpmPackageNode = BaseManifest & {
   name?: string
@@ -44,6 +49,10 @@ function resolveIdentity(pkg: NpmPackageNode, root: string, fallbackName: string
 }
 
 async function resolveRoot(options: ListPackageDependenciesOptions) {
+  const fromDisk = resolveNpmRootFromDisk(options)
+  if (fromDisk)
+    return fromDisk
+
   let raw: string | undefined
   try {
     raw = (await x('npm', ['root'], { throwOnError: true, nodeOptions: { cwd: options.cwd } })).stdout.trim()
@@ -55,7 +64,11 @@ async function resolveRoot(options: ListPackageDependenciesOptions) {
   return raw ? dirname(raw) : options.cwd
 }
 
-async function getNpmVersion(options: ListPackageDependenciesOptions) {
+async function getNpmVersion(options: ListPackageDependenciesOptions, root: string) {
+  const fromDisk = await getNpmVersionFromDisk(options, root)
+  if (fromDisk)
+    return fromDisk
+
   try {
     const raw = await x('npm', ['--version'], { throwOnError: true, nodeOptions: { cwd: options.cwd } })
     return raw.stdout.trim()
@@ -105,9 +118,10 @@ async function queryDependencies(options: ListPackageDependenciesOptions, query:
   })
 }
 
-export async function listPackageDependencies(
+export async function listNpmPackagesFromCli(
   options: ListPackageDependenciesOptions,
-): Promise<ListPackageDependenciesRawResult> {
+  root: string,
+): Promise<Map<string, PackageNodeRaw>> {
   // Run concurrently since npm cli has a lot of overhead
   // Source: https://marvinh.dev/blog/speeding-up-javascript-ecosystem-part-4/
   const [
@@ -116,16 +130,12 @@ export async function listPackageDependencies(
     devDependencies,
     prodDependencies,
     optionalDependencies,
-    packageManagerVersion,
-    root,
   ] = await Promise.all([
     queryDependencies(options, ':root', true).then(res => res[0]),
     queryDependencies(options, '.workspace', true),
     queryDependencies(options, '.dev'),
     queryDependencies(options, '.prod'),
     queryDependencies(options, '.optional'),
-    getNpmVersion(options),
-    resolveRoot(options),
   ])
 
   if (!rootPackage)
@@ -164,7 +174,7 @@ export async function listPackageDependencies(
     packages.set(node.spec, node)
   })
 
-  function normalize(
+  function normalizeNode(
     raw: NpmPackageNode,
     clusters: Iterable<string>,
   ) {
@@ -188,13 +198,13 @@ export async function listPackageDependencies(
   }
 
   prodDependencies.forEach((raw) => {
-    normalize(raw, [CLUSTER_DEP_PROD])
+    normalizeNode(raw, [CLUSTER_DEP_PROD])
   })
   devDependencies.forEach((raw) => {
-    normalize(raw, [CLUSTER_DEP_DEV])
+    normalizeNode(raw, [CLUSTER_DEP_DEV])
   })
   optionalDependencies.forEach((raw) => {
-    normalize(raw, [CLUSTER_DEP_OPTIONAL])
+    normalizeNode(raw, [CLUSTER_DEP_OPTIONAL])
   })
 
   // Add all dep links
@@ -217,6 +227,20 @@ export async function listPackageDependencies(
       pkg.dependencies.add(resolved)
     })
   })
+
+  return packages
+}
+
+export async function listPackageDependencies(
+  options: ListPackageDependenciesOptions,
+): Promise<ListPackageDependenciesRawResult> {
+  const root = await resolveRoot(options) || options.cwd
+
+  const [packages, packageManagerVersion] = await Promise.all([
+    tryListNpmDependenciesFromLockfile(options, root)
+      .then(fast => fast ?? listNpmPackagesFromCli(options, root)),
+    getNpmVersion(options, root),
+  ])
 
   return {
     root,
