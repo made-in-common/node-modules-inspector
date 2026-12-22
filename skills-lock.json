@@ -13,13 +13,6 @@
       "source": "fast-npm-meta",
       "sourceType": "node_modules",
       "version": "2.2.0"
-    },
-    "node-modules-inspector": {
-      "computedHash": "88ef01e4773582d52e0148cac2dbd03c195ad86bfd051058a519503be5d721ed",
-      "skillPath": "skills/node-modules-inspector/SKILL.md",
-      "source": "node-modules-inspector",
-      "sourceType": "node_modules",
-      "version": "2.7.0"
     }
   },
   "version": 2
