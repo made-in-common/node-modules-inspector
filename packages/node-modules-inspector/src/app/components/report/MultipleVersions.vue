@@ -40,9 +40,9 @@ function showGraph(pkgs: PackageNode[]) {
       Multi-Versions Packages
       <DisplayNumberBadge :value="sorted.length" />
     </UiSubTitle>
-    <!-- Hide when package manager is unknown (npm-registry) or when it's bun (no dedupe command yet) -->
+    <!-- Hide when package manager is unknown (npm-registry) -->
     <div
-      v-if="rawPayload?.packageManager && rawPayload.packageManager !== 'bun' && rawPayload.packageManager !== 'npm-registry'"
+      v-if="rawPayload?.packageManager && rawPayload.packageManager !== 'npm-registry'"
       badge-color-primary
       flex="~ gap-2 items-center"
       rounded-lg p2 my2 px3
