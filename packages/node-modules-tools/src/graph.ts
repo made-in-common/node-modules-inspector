@@ -166,11 +166,13 @@ export function populateRawResult(input: ListPackageDependenciesRawResult): List
     }
   }
 
-  // 4. Mirror `dependents` for peer edges: a peer target is still used by its
-  //    peer dependents and their transitive dependents, even though peer edges
-  //    are excluded from `flatDependencies`.
+  // 4. Mirror `dependents` for peer edges: a peer target (and its non-peer
+  //    descendants) is still used by its peer dependents and their transitive
+  //    dependents, even though peer edges are excluded from `flatDependencies`.
   for (const targetIdx of peerTargets) {
-    const targetFlatDependents = nodes[targetIdx]!.flatDependents
+    const targetNode = nodes[targetIdx]!
+    const targetFlatDependents = targetNode.flatDependents
+    const added: string[] = []
     stamp++
     stack[0] = targetIdx
     let top = 1
@@ -183,7 +185,18 @@ export function populateRawResult(input: ListPackageDependenciesRawResult): List
           continue
         visited[parentIdx] = stamp
         stack[top++] = parentIdx
-        targetFlatDependents.add(depSpec)
+        if (!targetFlatDependents.has(depSpec)) {
+          targetFlatDependents.add(depSpec)
+          added.push(depSpec)
+        }
+      }
+    }
+
+    if (added.length > 0 && targetNode.flatDependencies.size > 0) {
+      for (const descSpec of targetNode.flatDependencies) {
+        const descFlatDependents = nodes[specToIdx.get(descSpec)!]!.flatDependents
+        for (let i = 0; i < added.length; i++)
+          descFlatDependents.add(added[i]!)
       }
     }
   }

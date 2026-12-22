@@ -1,7 +1,8 @@
 import type { FileCategory, PackageNodeRaw } from '../src/types'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import process from 'node:process'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resolvePackage } from '../src/resolve'
 import { getPackageInstallSize, guessFileCategory } from '../src/size'
@@ -178,6 +179,12 @@ describe('guessFileCategory', () => {
     'Tests/index.ts',
     'BIN/index.js',
     'Binary/index.js',
+    // Non-ASCII case-folding edge cases (Kelvin sign U+212A must not fold to ASCII 'k')
+    'foo.test.\u212A',
+    'note.mar\u212Adown',
+    'x.d.\u212A.ts',
+    'foo.test.K',
+    'note.marKdown',
     // Edge cases
     '',
     'LICENSE',
@@ -286,6 +293,52 @@ describe('getPackageInstallSize', () => {
         js: { bytes: 5, count: 1 },
       },
     })
+  })
+
+  it.skipIf(process.platform === 'win32')('preserves category rules for literal backslashes on POSIX', async () => {
+    const dir = makeTempDir()
+    writeFileSync(join(dir, 'test\\index.js'), 'abcd') // 4 bytes, test
+    mkdirSync(join(dir, 'sub\\bin'))
+    writeFileSync(join(dir, 'sub\\bin', 'run.js'), '12345') // 5 bytes, bin
+
+    const size = await getPackageInstallSize(createPkg({ filepath: dir }))
+    expect(size).toEqual({
+      bytes: 9,
+      categories: {
+        test: { bytes: 4, count: 1 },
+        bin: { bytes: 5, count: 1 },
+      },
+    })
+  })
+
+  it('returns zero size for missing directories (ENOENT) and rethrows unreadable subdirectory errors', async () => {
+    const dir = makeTempDir()
+    expect(await getPackageInstallSize(createPkg({ filepath: join(dir, 'does-not-exist') }))).toEqual({
+      bytes: 0,
+      categories: {},
+    })
+
+    if (process.platform !== 'win32') {
+      const locked = join(dir, 'locked')
+      mkdirSync(locked)
+      writeFileSync(join(locked, 'secret.js'), 'hello')
+      chmodSync(locked, 0o000)
+      try {
+        // Containers with CAP_DAC_OVERRIDE still allow reading mode-000 dirs
+        let enforcesPermissions = false
+        try {
+          readdirSync(locked)
+        }
+        catch {
+          enforcesPermissions = true
+        }
+        if (enforcesPermissions)
+          await expect(getPackageInstallSize(createPkg({ filepath: dir }))).rejects.toThrow()
+      }
+      finally {
+        chmodSync(locked, 0o755)
+      }
+    }
   })
 })
 

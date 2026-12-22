@@ -145,9 +145,10 @@ describe('populateRawResult', () => {
     expect(sorted(plugin.flatDependencies)).toEqual([])
     expect(sorted(root.flatDependencies)).toEqual(['plugin@1.0.0'])
 
-    // Peer target still records plugin and root as dependents / flatDependents
+    // Peer target and its non-peer descendants still record plugin and root in flatDependents
     expect(sorted(framework.dependents)).toEqual(['plugin@1.0.0'])
     expect(sorted(framework.flatDependents)).toEqual(['plugin@1.0.0', 'root@0.0.0'])
+    expect(sorted(core.flatDependents)).toEqual(['framework@1.0.0', 'plugin@1.0.0', 'root@0.0.0'])
 
     // Peer edge does not propagate clusters
     expect(sorted(framework.flatClusters)).toEqual([])
@@ -160,5 +161,21 @@ describe('populateRawResult', () => {
     expect(extraneous.depth).toBe(1)
     expect(extraneous.orphaned).toBe(true)
     expect(plugin.orphaned).toBeUndefined()
+  })
+
+  it('propagates transitive dependents across chained peer edges without leaking flatDependencies', () => {
+    const raw = makeRaw([
+      makeNode('root@0.0.0', { dependencies: ['a@1.0.0'], workspace: true }),
+      makeNode('a@1.0.0', { dependencies: ['b@1.0.0'], peerDependencies: ['b@1.0.0'] }),
+      makeNode('b@1.0.0', { dependencies: ['c@1.0.0'], peerDependencies: ['c@1.0.0'] }),
+      makeNode('c@1.0.0', { dependencies: ['d@1.0.0'] }),
+      makeNode('d@1.0.0'),
+    ])
+
+    const res = populateRawResult(raw)
+    expect(sorted(res.packages.get('a@1.0.0')!.flatDependencies)).toEqual([])
+    expect(sorted(res.packages.get('b@1.0.0')!.flatDependencies)).toEqual([])
+    expect(sorted(res.packages.get('c@1.0.0')!.flatDependencies)).toEqual(['d@1.0.0'])
+    expect(sorted(res.packages.get('d@1.0.0')!.flatDependents)).toEqual(['a@1.0.0', 'b@1.0.0', 'c@1.0.0', 'root@0.0.0'])
   })
 })

@@ -1,6 +1,6 @@
 import type { FileCategory, PackageInstallSizeInfo, PackageNodeRaw } from './types'
 import { lstatSync, readdirSync } from 'node:fs'
-import { sep } from 'node:path'
+import { relative, sep } from 'node:path'
 
 const EXT_CATEGORY_MAP = new Map<string, FileCategory>([
   ['map', 'map'],
@@ -69,6 +69,21 @@ function isWord(str: string): boolean {
   return true
 }
 
+function toAsciiLower(str: string): string {
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i)
+    if (c >= 65 && c <= 90) {
+      let out = str.slice(0, i)
+      for (let j = i; j < str.length; j++) {
+        const cj = str.charCodeAt(j)
+        out += cj >= 65 && cj <= 90 ? String.fromCharCode(cj + 32) : str[j]!
+      }
+      return out
+    }
+  }
+  return str
+}
+
 function guessFilenameCategory(base: string): FileCategory {
   if (base.charCodeAt(0) === 46 /* . */)
     return 'other'
@@ -77,12 +92,12 @@ function guessFilenameCategory(base: string): FileCategory {
   if (lastDot === -1)
     return 'other'
 
-  const ext = base.slice(lastDot + 1).toLowerCase()
+  const ext = toAsciiLower(base.slice(lastDot + 1))
   const prevDot = base.lastIndexOf('.', lastDot - 1)
 
   let mid: string | undefined
   if (prevDot !== -1) {
-    mid = base.slice(prevDot + 1, lastDot).toLowerCase()
+    mid = toAsciiLower(base.slice(prevDot + 1, lastDot))
     if ((mid === 'test' || mid === 'tests' || mid === 'spec' || mid === 'specs') && isWord(ext))
       return 'test'
   }
@@ -93,7 +108,7 @@ function guessFilenameCategory(base: string): FileCategory {
       return 'dts'
     if (isWord(mid!)) {
       const prevPrevDot = base.lastIndexOf('.', prevDot - 1)
-      if (prevPrevDot !== -1 && base.slice(prevPrevDot + 1, prevDot).toLowerCase() === 'd')
+      if (prevPrevDot !== -1 && toAsciiLower(base.slice(prevPrevDot + 1, prevDot)) === 'd')
         return 'dts'
     }
   }
@@ -117,12 +132,14 @@ export function getPackageInstallSizeSync(
   const categories: PackageInstallSizeInfo['categories'] = {}
   let bytes = 0
 
-  function traverse(dir: string, dirCategory: 'test' | 'bin' | null) {
+  function traverse(dir: string, dirCategory: 'test' | 'bin' | null, hasBackslash: boolean) {
     let entries
     try {
       entries = readdirSync(dir, { withFileTypes: true })
     }
-    catch {
+    catch (err: any) {
+      if (err?.code !== 'ENOENT' && err?.code !== 'ENOTDIR' && err?.code !== 'ELOOP')
+        throw err
       return
     }
 
@@ -130,9 +147,10 @@ export function getPackageInstallSizeSync(
       const n = entries[i]!
       const name = n.name
       if (n.isFile()) {
+        const fullPath = dir + sep + name
         let size = 0
         try {
-          const stats = lstatSync(dir + sep + name, { throwIfNoEntry: false })
+          const stats = lstatSync(fullPath, { throwIfNoEntry: false })
           if (stats)
             size = stats.size
         }
@@ -141,7 +159,10 @@ export function getPackageInstallSizeSync(
         }
 
         let type: FileCategory
-        if (dirCategory === 'test') {
+        if (hasBackslash || name.includes('\\')) {
+          type = guessFileCategory(relative(root, fullPath))
+        }
+        else if (dirCategory === 'test') {
           type = 'test'
         }
         else if (dirCategory === 'bin') {
@@ -165,20 +186,21 @@ export function getPackageInstallSizeSync(
         if (name.charCodeAt(0) === 46 /* . */ || name === 'node_modules')
           continue
 
+        const nextHasBackslash = hasBackslash || name.includes('\\')
         let nextDirCategory = dirCategory
-        if (nextDirCategory !== 'test') {
+        if (!nextHasBackslash && nextDirCategory !== 'test') {
           if (name === 'test' || name === 'tests' || name === '__tests__')
             nextDirCategory = 'test'
           else if (nextDirCategory === null && (name === 'bin' || name === 'binary'))
             nextDirCategory = 'bin'
         }
 
-        traverse(dir + sep + name, nextDirCategory)
+        traverse(dir + sep + name, nextDirCategory, nextHasBackslash)
       }
     }
   }
 
-  traverse(root, null)
+  traverse(root, null, false)
 
   return {
     bytes,
