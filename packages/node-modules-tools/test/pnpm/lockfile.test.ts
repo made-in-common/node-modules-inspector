@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
-import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { join, normalize } from 'pathe'
 import { describe, expect, it } from 'vitest'
 import { getCatalogs, listPnpmPackagesFromCli, listPackageDependencies as listPnpmRaw } from '../../src/agents/pnpm/list'
 import {
@@ -15,11 +15,11 @@ import {
   tryListPnpmDependenciesFromLockfile,
 } from '../../src/agents/pnpm/lockfile'
 
-const REPO_ROOT = fileURLToPath(new URL('../../../..', import.meta.url))
-const WITH_INSTALLED_DEPS_FIXTURE = fileURLToPath(new URL('./fixtures/with-installed-deps', import.meta.url))
+const REPO_ROOT = normalize(fileURLToPath(new URL('../../../..', import.meta.url))).replace(/\/$/, '')
+const WITH_INSTALLED_DEPS_FIXTURE = normalize(fileURLToPath(new URL('./fixtures/with-installed-deps', import.meta.url))).replace(/\/$/, '')
 
 function withTempDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nmi-pnpm-lockfile-'))
+  const dir = normalize(fs.realpathSync(fs.mkdtempSync(join(os.tmpdir(), 'nmi-pnpm-lockfile-'))))
   return fn(dir).finally(() => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
@@ -55,14 +55,14 @@ describe('pnpm lockfile helpers', () => {
 
   it('resolves root and pnpm version from disk without spawning CLI', async () => {
     const root = resolvePnpmRootFromDisk({ cwd: REPO_ROOT, depth: 25, monorepo: true })
-    expect(root).toBe(REPO_ROOT.replace(/\/$/, ''))
+    expect(root).toBe(REPO_ROOT)
 
     const subdirRoot = resolvePnpmRootFromDisk({
-      cwd: path.join(REPO_ROOT, 'packages/node-modules-tools'),
+      cwd: join(REPO_ROOT, 'packages/node-modules-tools'),
       depth: 25,
       monorepo: true,
     })
-    expect(subdirRoot).toBe(REPO_ROOT.replace(/\/$/, ''))
+    expect(subdirRoot).toBe(REPO_ROOT)
 
     const ignoredWorkspaceRoot = resolvePnpmRootFromDisk({
       cwd: WITH_INSTALLED_DEPS_FIXTURE,
@@ -70,14 +70,14 @@ describe('pnpm lockfile helpers', () => {
       monorepo: false,
       workspace: false,
     })
-    expect(ignoredWorkspaceRoot).toBe(WITH_INSTALLED_DEPS_FIXTURE.replace(/\/$/, ''))
+    expect(ignoredWorkspaceRoot).toBe(WITH_INSTALLED_DEPS_FIXTURE)
 
     const modulesManifest = await readPnpmModulesYaml(REPO_ROOT)
     const version = await getPnpmVersionFromDisk({ cwd: REPO_ROOT, depth: 25, monorepo: true }, REPO_ROOT, modulesManifest)
     expect(version).toMatch(/^\d+\.\d+\.\d+/)
 
     await withTempDir(async (dir) => {
-      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
+      fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({
         name: 'ver-test',
         packageManager: 'pnpm@9.15.4+sha512.abcdef',
       }))
@@ -104,7 +104,7 @@ describe('pnpm direct lockfile fast path', () => {
       const fastNode = fast.packages.get(spec)!
       expect(fastNode.name).toBe(cliNode.name)
       expect(fastNode.version).toBe(cliNode.version)
-      expect(fastNode.filepath).toBe(cliNode.filepath)
+      expect(normalize(fastNode.filepath)).toBe(normalize(cliNode.filepath))
       expect(fastNode.workspace).toBe(cliNode.workspace)
       expect(fastNode.private).toBe(cliNode.private)
       expect(Array.from(fastNode.dependencies).sort()).toEqual(Array.from(cliNode.dependencies).sort())
@@ -125,7 +125,7 @@ describe('pnpm direct lockfile fast path', () => {
       expect(fastNode.name).toBe(cliNode.name)
       expect(fastNode.version).toBe(cliNode.version)
       expect(fastNode.resolvedName).toBe(cliNode.resolvedName)
-      expect(fastNode.filepath).toBe(cliNode.filepath)
+      expect(normalize(fastNode.filepath)).toBe(normalize(cliNode.filepath))
       expect(fastNode.workspace).toBe(cliNode.workspace)
       expect(fastNode.private).toBe(cliNode.private)
       expect(Array.from(fastNode.dependencies).sort()).toEqual(Array.from(cliNode.dependencies).sort())
@@ -145,7 +145,7 @@ describe('pnpm direct lockfile fast path', () => {
       expect(fastNode!.name).toBe(cliNode.name)
       expect(fastNode!.version).toBe(cliNode.version)
       expect(fastNode!.resolvedName).toBe(cliNode.resolvedName)
-      expect(fastNode!.filepath).toBe(cliNode.filepath)
+      expect(normalize(fastNode!.filepath)).toBe(normalize(cliNode.filepath))
       expect(fastNode!.workspace).toBe(cliNode.workspace)
       expect(fastNode!.private).toBe(cliNode.private)
       expect(Array.from(fastNode!.clusters).sort()).toEqual(Array.from(cliNode.clusters).sort())
@@ -157,20 +157,20 @@ describe('pnpm direct lockfile fast path', () => {
     const nuxtNode = Array.from(fastFull.packages.values()).find(p => p.name === 'nuxt')
     expect(nuxtNode).toBeDefined()
     expect(nuxtNode!.resolvedName).toBe('nuxt-nightly')
-    expect(nuxtNode!.filepath).toBe(path.join(REPO_ROOT, 'node_modules/nuxt'))
+    expect(nuxtNode!.filepath).toBe(join(REPO_ROOT, 'node_modules/nuxt'))
   })
 
   it('supports lockfile v6, multi-doc v9, hoisted layout, aliases, workspaces, and optional deps', async () => {
     // 1. Lockfile v6 single-package repo with scoped dep, npm: alias, and optional dep
     await withTempDir(async (dir) => {
-      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
+      fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({
         name: 'v6-app',
         version: '1.2.3',
         private: true,
       }))
-      fs.mkdirSync(path.join(dir, 'node_modules/.pnpm'), { recursive: true })
-      fs.mkdirSync(path.join(dir, 'node_modules/my-alias'), { recursive: true })
-      fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), [
+      fs.mkdirSync(join(dir, 'node_modules/.pnpm'), { recursive: true })
+      fs.mkdirSync(join(dir, 'node_modules/my-alias'), { recursive: true })
+      fs.writeFileSync(join(dir, 'pnpm-lock.yaml'), [
         'lockfileVersion: \'6.0\'',
         'dependencies:',
         '  \'@scope/a\':',
@@ -201,20 +201,20 @@ describe('pnpm direct lockfile fast path', () => {
       expect(result!.get('@scope/a@1.0.0')?.dependencies.has('opt-b@0.5.0')).toBe(true)
       const aliasNode = result!.get('my-alias@2.0.0')
       expect(aliasNode?.resolvedName).toBe('real-pkg')
-      expect(aliasNode?.filepath).toBe(path.join(dir, 'node_modules/my-alias'))
+      expect(aliasNode?.filepath).toBe(join(dir, 'node_modules/my-alias'))
     })
 
     // 2. Multi-document pnpm v12 lockfile with hoisted layout and monorepo workspace links
     await withTempDir(async (dir) => {
-      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'mono-root', version: '1.0.0', private: true }))
-      fs.mkdirSync(path.join(dir, 'packages/pkg-a'), { recursive: true })
-      fs.writeFileSync(path.join(dir, 'packages/pkg-a/package.json'), JSON.stringify({ name: 'pkg-a', version: '2.0.0' }))
-      fs.mkdirSync(path.join(dir, 'node_modules/tiny-dep'), { recursive: true })
-      fs.writeFileSync(path.join(dir, 'node_modules/.modules.yaml'), JSON.stringify({
+      fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'mono-root', version: '1.0.0', private: true }))
+      fs.mkdirSync(join(dir, 'packages/pkg-a'), { recursive: true })
+      fs.writeFileSync(join(dir, 'packages/pkg-a/package.json'), JSON.stringify({ name: 'pkg-a', version: '2.0.0' }))
+      fs.mkdirSync(join(dir, 'node_modules/tiny-dep'), { recursive: true })
+      fs.writeFileSync(join(dir, 'node_modules/.modules.yaml'), JSON.stringify({
         packageManager: 'pnpm@12.0.0',
         nodeLinker: 'hoisted',
       }))
-      fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), [
+      fs.writeFileSync(join(dir, 'pnpm-lock.yaml'), [
         '---',
         'lockfileVersion: \'9.0\'',
         'importers:',
@@ -254,14 +254,14 @@ describe('pnpm direct lockfile fast path', () => {
       expect(result!.get('mono-root@1.0.0')?.dependencies.has('pkg-a@2.0.0')).toBe(true)
       expect(result!.get('pkg-a@2.0.0')?.workspace).toBe(true)
       expect(result!.get('pkg-a@2.0.0')?.dependencies.has('tiny-dep@1.0.0')).toBe(true)
-      expect(result!.get('tiny-dep@1.0.0')?.filepath).toBe(path.join(dir, 'node_modules/tiny-dep'))
+      expect(result!.get('tiny-dep@1.0.0')?.filepath).toBe(join(dir, 'node_modules/tiny-dep'))
     })
   })
 
   it('returns null (triggers CLI fallback) when lockfile is absent, unsupported, or workspace config is unsupported', async () => {
     await withTempDir(async (dir) => {
-      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'fallback-app', version: '1.0.0' }))
-      fs.mkdirSync(path.join(dir, 'node_modules/.pnpm'), { recursive: true })
+      fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fallback-app', version: '1.0.0' }))
+      fs.mkdirSync(join(dir, 'node_modules/.pnpm'), { recursive: true })
 
       // 1. Missing pnpm-lock.yaml
       expect(await tryListPnpmDependenciesFromLockfile(
@@ -273,7 +273,7 @@ describe('pnpm direct lockfile fast path', () => {
       )).toBeNull()
 
       // 2. Unsupported lockfile version < v6
-      fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'lockfileVersion: 5.4\ndependencies: {}\n')
+      fs.writeFileSync(join(dir, 'pnpm-lock.yaml'), 'lockfileVersion: 5.4\ndependencies: {}\n')
       expect(await tryListPnpmDependenciesFromLockfile(
         { cwd: dir, depth: 25, monorepo: false },
         dir,
@@ -283,8 +283,8 @@ describe('pnpm direct lockfile fast path', () => {
       )).toBeNull()
 
       // 3. Unsupported workspace config (`sharedWorkspaceLockfile: false`)
-      fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'lockfileVersion: \'9.0\'\nimporters:\n  .: {}\n')
-      fs.writeFileSync(path.join(dir, 'pnpm-workspace.yaml'), 'sharedWorkspaceLockfile: false\n')
+      fs.writeFileSync(join(dir, 'pnpm-lock.yaml'), 'lockfileVersion: \'9.0\'\nimporters:\n  .: {}\n')
+      fs.writeFileSync(join(dir, 'pnpm-workspace.yaml'), 'sharedWorkspaceLockfile: false\n')
       const wsYaml = await readPnpmWorkspaceYaml(dir)
       expect(await tryListPnpmDependenciesFromLockfile(
         { cwd: dir, depth: 25, monorepo: true },

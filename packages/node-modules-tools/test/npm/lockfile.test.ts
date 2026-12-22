@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
-import path from 'node:path'
+import { join, normalize } from 'pathe'
 import { describe, expect, it } from 'vitest'
 import { listNpmPackagesFromCli, listPackageDependencies as listNpmRaw } from '../../src/agents/npm/list'
 import {
@@ -11,7 +11,7 @@ import {
 } from '../../src/agents/npm/lockfile'
 
 function withTempDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nmi-npm-lockfile-'))
+  const dir = normalize(fs.realpathSync(fs.mkdtempSync(join(os.tmpdir(), 'nmi-npm-lockfile-'))))
   return fn(dir).finally(() => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
@@ -20,9 +20,9 @@ function withTempDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
 describe('npm lockfile fast path', () => {
   it('resolves root and npm version from disk', async () => {
     await withTempDir(async (dir) => {
-      const sub = path.join(dir, 'src/nested')
+      const sub = join(dir, 'src/nested')
       fs.mkdirSync(sub, { recursive: true })
-      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
+      fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({
         name: 'npm-disk-test',
         version: '1.0.0',
         packageManager: 'npm@10.9.2+sha512.1234',
@@ -35,7 +35,7 @@ describe('npm lockfile fast path', () => {
 
   it('parses node_modules/.package-lock.json v3 with prod, dev, optional, scoped, nested, aliases, and workspaces', async () => {
     await withTempDir(async (dir) => {
-      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
+      fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({
         name: 'npm-mono',
         version: '1.0.0',
         private: true,
@@ -49,16 +49,16 @@ describe('npm lockfile fast path', () => {
           'dev-tool': '^3.0.0',
         },
       }))
-      fs.mkdirSync(path.join(dir, 'packages/ws-a'), { recursive: true })
-      fs.writeFileSync(path.join(dir, 'packages/ws-a/package.json'), JSON.stringify({
+      fs.mkdirSync(join(dir, 'packages/ws-a'), { recursive: true })
+      fs.writeFileSync(join(dir, 'packages/ws-a/package.json'), JSON.stringify({
         name: 'ws-a',
         version: '0.1.0',
         dependencies: {
           '@scope/prod-a': '^1.0.0',
         },
       }))
-      fs.mkdirSync(path.join(dir, 'node_modules'), { recursive: true })
-      fs.writeFileSync(path.join(dir, 'node_modules/.package-lock.json'), JSON.stringify({
+      fs.mkdirSync(join(dir, 'node_modules'), { recursive: true })
+      fs.writeFileSync(join(dir, 'node_modules/.package-lock.json'), JSON.stringify({
         name: 'npm-mono',
         version: '1.0.0',
         lockfileVersion: 3,
@@ -138,7 +138,7 @@ describe('npm lockfile fast path', () => {
       expect(devTool?.dependencies.has('shared-dep@2.0.0')).toBe(true)
 
       const aliased = res.packages.get('real-lib@2.1.0')
-      expect(aliased?.filepath).toBe(path.join(dir, 'node_modules/my-alias'))
+      expect(aliased?.filepath).toBe(join(dir, 'node_modules/my-alias'))
     })
   })
 
@@ -146,18 +146,18 @@ describe('npm lockfile fast path', () => {
     await withTempDir(async (dir) => {
       // Build local tarball packages so npm installs real non-link node_modules entries offline
       const makePkg = (name: string, version: string, extra: Record<string, unknown> = {}) => {
-        const pkgDir = path.join(dir, '_src', name)
+        const pkgDir = join(dir, '_src', name)
         fs.mkdirSync(pkgDir, { recursive: true })
-        fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name, version, ...extra }, null, 2))
+        fs.writeFileSync(join(pkgDir, 'package.json'), JSON.stringify({ name, version, ...extra }, null, 2))
         const tgz = execSync('npm pack --silent', { cwd: pkgDir, encoding: 'utf8' }).trim()
-        return path.join(pkgDir, tgz)
+        return join(pkgDir, tgz)
       }
 
       const leafTgz = makePkg('leaf-pkg', '1.0.0')
       const prodTgz = makePkg('prod-pkg', '1.2.0', { dependencies: { 'leaf-pkg': `file:${leafTgz}` } })
       const devTgz = makePkg('dev-pkg', '2.0.0')
 
-      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
+      fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({
         name: 'parity-npm-app',
         version: '1.0.0',
         private: true,
@@ -170,7 +170,7 @@ describe('npm lockfile fast path', () => {
       }, null, 2))
 
       execSync('npm install --offline --no-audit --no-fund', { cwd: dir, stdio: 'pipe' })
-      expect(fs.existsSync(path.join(dir, 'node_modules/.package-lock.json'))).toBe(true)
+      expect(fs.existsSync(join(dir, 'node_modules/.package-lock.json'))).toBe(true)
 
       const opts = { cwd: dir, depth: 25, monorepo: false }
       const fast = await tryListNpmDependenciesFromLockfile(opts, dir)
@@ -182,7 +182,7 @@ describe('npm lockfile fast path', () => {
         const fastNode = fast!.get(spec)!
         expect(fastNode.name).toBe(cliNode.name)
         expect(fastNode.version).toBe(cliNode.version)
-        expect(fastNode.filepath).toBe(cliNode.filepath)
+        expect(normalize(fastNode.filepath)).toBe(normalize(cliNode.filepath))
         expect(fastNode.workspace).toBe(cliNode.workspace)
         expect(Array.from(fastNode.dependencies).sort()).toEqual(Array.from(cliNode.dependencies).sort())
         expect(Array.from(fastNode.clusters).sort()).toEqual(Array.from(cliNode.clusters).sort())
@@ -192,26 +192,26 @@ describe('npm lockfile fast path', () => {
 
   it('returns null (triggers CLI fallback) when hidden lockfile is absent, v1, or has complex workspace globs', async () => {
     await withTempDir(async (dir) => {
-      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'fb-app', version: '1.0.0' }))
-      fs.mkdirSync(path.join(dir, 'node_modules'), { recursive: true })
+      fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fb-app', version: '1.0.0' }))
+      fs.mkdirSync(join(dir, 'node_modules'), { recursive: true })
 
       // 1. Missing node_modules/.package-lock.json
       expect(await tryListNpmDependenciesFromLockfile({ cwd: dir, depth: 25, monorepo: false }, dir)).toBeNull()
 
       // 2. Unsupported lockfileVersion: 1
-      fs.writeFileSync(path.join(dir, 'node_modules/.package-lock.json'), JSON.stringify({
+      fs.writeFileSync(join(dir, 'node_modules/.package-lock.json'), JSON.stringify({
         lockfileVersion: 1,
         dependencies: {},
       }))
       expect(await tryListNpmDependenciesFromLockfile({ cwd: dir, depth: 25, monorepo: false }, dir)).toBeNull()
 
       // 3. Complex recursive workspace glob
-      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
+      fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({
         name: 'fb-app',
         version: '1.0.0',
         workspaces: ['packages/**'],
       }))
-      fs.writeFileSync(path.join(dir, 'node_modules/.package-lock.json'), JSON.stringify({
+      fs.writeFileSync(join(dir, 'node_modules/.package-lock.json'), JSON.stringify({
         lockfileVersion: 3,
         packages: {},
       }))
