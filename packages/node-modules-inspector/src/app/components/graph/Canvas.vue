@@ -6,7 +6,7 @@ import type { ComputedPayload } from '../../state/payload'
 import { onKeyPressed, useEventListener, useMagicKeys } from '@vueuse/core'
 import { hierarchy, tree } from 'd3-hierarchy'
 import { linkHorizontal, linkVertical } from 'd3-shape'
-import { computed, nextTick, onMounted, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useZoomElement } from '../../composables/zoomElement'
 import { selectedNode } from '../../state/current'
 import { getCompareHighlight } from '../../state/highlight'
@@ -26,6 +26,21 @@ const { payload, rootPackages, highlightMode } = defineProps<{
 
 interface Link extends HierarchyLink<PackageNode> {
   id: string
+  d: string
+  isPeer: boolean
+}
+
+interface RenderLink extends Link {
+  color: string
+}
+
+interface RenderNode {
+  node: HierarchyNode<PackageNode>
+  style: {
+    left: string
+    top: string
+    minWidth?: string
+  }
 }
 
 const svgLinks = useTemplateRef<SVGSVGElement>('svgLinks')
@@ -36,10 +51,10 @@ const screenshotTarget = useTemplateRef<HTMLDivElement>('screenshotTarget')
 const width = ref(window.innerWidth)
 const height = ref(window.innerHeight)
 
-const nodes = shallowRef<HierarchyNode<PackageNode>[]>([])
+const renderNodes = shallowRef<RenderNode[]>([])
 const links = shallowRef<Link[]>([])
-const nodesMap = shallowReactive(new Map<string, HierarchyNode<PackageNode>>())
-const linksMap = shallowReactive(new Map<string, Link>())
+const nodesMap = shallowRef(new Map<string, HierarchyNode<PackageNode>>())
+const linksMap = shallowRef(new Map<string, Link>())
 
 const ZOOM_MIN = 0.2
 const ZOOM_MAX = 2
@@ -116,53 +131,73 @@ function calculateGraph() {
   }
 
   // Offset the graph and adding margin
-  const minX = Math.min(..._nodes.map(n => n.x!))
-  const minY = Math.min(..._nodes.map(n => n.y!))
+  let minX = Infinity
+  let minY = Infinity
+  for (const node of _nodes) {
+    if (node.x! < minX)
+      minX = node.x!
+    if (node.y! < minY)
+      minY = node.y!
+  }
   if (minX < SPACING.margin) {
-    for (const node of _nodes) {
-      node.x! += Math.abs(minX) + SPACING.margin
-    }
+    const offsetX = Math.abs(minX) + SPACING.margin
+    for (const node of _nodes)
+      node.x! += offsetX
   }
   if (minY < SPACING.margin) {
-    for (const node of _nodes) {
-      node.y! += Math.abs(minY) + SPACING.margin
-    }
+    const offsetY = Math.abs(minY) + SPACING.margin
+    for (const node of _nodes)
+      node.y! += offsetY
   }
 
-  nodes.value = _nodes
-  nodesMap.clear()
+  const isNormalRender = settings.value.graphRender === 'normal'
+  const minWidth = isNormalRender ? `${SPACING.width}px` : undefined
+  const _renderNodes: RenderNode[] = []
+  const _nodesMap = new Map<string, HierarchyNode<PackageNode>>()
   for (const node of _nodes) {
-    nodesMap.set(node.data.spec, node)
+    _nodesMap.set(node.data.spec, node)
+    if (node.data.spec !== '~root') {
+      _renderNodes.push({
+        node,
+        style: {
+          left: `${node.x}px`,
+          top: `${node.y}px`,
+          minWidth,
+        },
+      })
+    }
   }
-  const _links = root.links()
-    .filter(x => x.source.data.name !== '~root')
-    .map((x) => {
-      return {
-        ...x,
-        id: `${x.source.data.spec}|${x.target.data.spec}`,
-      }
-    })
-  linksMap.clear()
-  for (const link of _links) {
-    linksMap.set(link.id, link)
+  renderNodes.value = _renderNodes
+  nodesMap.value = _nodesMap
+
+  const _links: Link[] = []
+  const _linksMap = new Map<string, Link>()
+  for (const rawLink of root.links()) {
+    if (rawLink.source.data.name === '~root')
+      continue
+    const link = createLink(rawLink.source, rawLink.target)
+    _linksMap.set(link.id, link)
+    _links.push(link)
   }
 
   // Add additional links from root packages
+  const rootSet = new Set(rootPackages)
   for (const pkg of rootPackages) {
     for (const dep of payload.dependencies(pkg)) {
-      if (rootPackages.includes(dep))
+      if (rootSet.has(dep))
         continue
       const id = `${pkg.spec}|${dep.spec}`
-      if (!linksMap.has(id)) {
-        const source = nodesMap.get(pkg.spec)!
-        const target = nodesMap.get(dep.spec)!
-        const link: Link = { id, source, target }
-        linksMap.set(id, link)
+      if (!_linksMap.has(id)) {
+        const source = _nodesMap.get(pkg.spec)!
+        const target = _nodesMap.get(dep.spec)!
+        const link = createLink(source, target, id)
+        _linksMap.set(id, link)
         _links.push(link)
       }
     }
   }
 
+  linksMap.value = _linksMap
   links.value = _links
 
   nextTick(() => {
@@ -215,39 +250,57 @@ async function takeScreenshot() {
   link.click()
 }
 
-const additionalLinks = computed(() => {
+const baseLinks = computed<RenderLink[]>(() =>
+  links.value.map(link => ({
+    ...link,
+    color: getLinkColor(link.source.data, link.target.data),
+  })),
+)
+
+const additionalLinks = computed<RenderLink[]>(() => {
   if (!query.selected)
     return []
-  const selected = nodesMap.get(query.selected)
+  const _nodesMap = nodesMap.value
+  const _linksMap = linksMap.value
+  const selected = _nodesMap.get(query.selected)
   if (!selected)
     return []
-  const links: Link[] = []
+  const result: RenderLink[] = []
 
   for (const dep of selected.data.dependencies) {
     const id = `${selected.data.spec}|${dep}`
-    if (linksMap.has(id))
+    if (_linksMap.has(id))
       continue
-    const target = nodesMap.get(dep)
-    if (target)
-      links.push({ id, source: selected, target })
+    const target = _nodesMap.get(dep)
+    if (target) {
+      const link = createLink(selected, target, id)
+      result.push({ ...link, color: getLinkColor(selected.data, target.data) })
+    }
   }
 
   for (const dep of selected.data.dependents) {
     const id = `${dep}|${selected.data.spec}`
-    if (linksMap.has(id))
+    if (_linksMap.has(id))
       continue
-    const source = nodesMap.get(dep)
-    if (source)
-      links.push({ id, source, target: selected })
+    const source = _nodesMap.get(dep)
+    if (source) {
+      const link = createLink(source, selected, id)
+      result.push({ ...link, color: getLinkColor(source.data, selected.data) })
+    }
   }
-  return links
+  return result
 })
 
-const activeLinks = computed(() => {
-  if (!query.selected || query.selected.startsWith('~'))
+const activeLinks = computed<Link[]>(() => {
+  const selected = selectedNode.value
+  if (!selected || !query.selected || query.selected.startsWith('~'))
     return []
+  const flatDeps = payloads.available.flatDependenciesSet(selected)
+  const flatDependents = payloads.available.flatDependentsSet(selected)
+  const isRelatedNode = (pkg: PackageNode) =>
+    selected === pkg || flatDeps.has(pkg) || flatDependents.has(pkg)
   return [
-    ...links.value.filter(link => isRelated(link.source.data) && isRelated(link.target.data)),
+    ...links.value.filter(link => isRelatedNode(link.source.data) && isRelatedNode(link.target.data)),
     ...additionalLinks.value,
   ]
 })
@@ -277,10 +330,12 @@ function focusOn(spec: string, animated = true, offset: { x?: number, y?: number
   })
 }
 
-function isRelated(pkg: PackageNode) {
-  if (!selectedNode.value)
-    return
-  return selectedNode.value === pkg || payloads.available.flatDependencies(selectedNode.value).includes(pkg) || payloads.available.flatDependents(selectedNode.value).includes(pkg)
+function setNodeRef(spec: string, el: any) {
+  const domEl = el?.$el
+  if (domEl)
+    nodesRefMap.set(spec, domEl)
+  else
+    nodesRefMap.delete(spec)
 }
 
 const createLinkHorizontal = linkHorizontal()
@@ -291,51 +346,51 @@ const createLinkVertical = linkVertical()
   .x(d => d[0])
   .y(d => d[1])
 
-function generateLink(link: HierarchyLink<PackageNode>) {
-  if (link.target.x! <= link.source.x!) {
+function generateLink(source: HierarchyNode<PackageNode>, target: HierarchyNode<PackageNode>): string {
+  if (target.x! <= source.x!) {
     return createLinkVertical({
-      source: [link.source.x! + SPACING.width / 2 - SPACING.linkOffset, link.source.y!],
-      target: [link.target.x! - SPACING.width / 2 + SPACING.linkOffset, link.target.y!],
-    })
+      source: [source.x! + SPACING.width / 2 - SPACING.linkOffset, source.y!],
+      target: [target.x! - SPACING.width / 2 + SPACING.linkOffset, target.y!],
+    }) || ''
   }
   return createLinkHorizontal({
-    source: [link.source.x! + SPACING.width / 2 - SPACING.linkOffset, link.source.y!],
-    target: [link.target.x! - SPACING.width / 2 + SPACING.linkOffset, link.target.y!],
-  })
-}
-
-function getLinkColor(link: Link) {
-  if (!highlightMode)
-    return 'stroke-#8882'
-
-  const source = getCompareHighlight(link.source.data)
-  const target = getCompareHighlight(link.target.data)
-
-  const set = new Set([source, target])
-  if (set.size === 2 && set.has('both'))
-    set.delete('both')
-
-  if (set.size === 1) {
-    if (set.has('a'))
-      return 'stroke-yellow5:30'
-    if (set.has('b'))
-      return 'stroke-purple5:30'
-    if (set.has('both'))
-      return 'stroke-pink5:30'
-  }
-  return 'stroke-#8882'
+    source: [source.x! + SPACING.width / 2 - SPACING.linkOffset, source.y!],
+    target: [target.x! - SPACING.width / 2 + SPACING.linkOffset, target.y!],
+  }) || ''
 }
 
 /**
  * A link is a peer-dependency edge when its target is listed in the source's
  * `peerDependencies` set (populated by the registry resolver). Rendered dashed.
  */
-function isPeerLink(link: Link) {
-  return !!link.source.data.peerDependencies?.has(link.target.data.spec)
+function createLink(source: HierarchyNode<PackageNode>, target: HierarchyNode<PackageNode>, id = `${source.data.spec}|${target.data.spec}`): Link {
+  return {
+    id,
+    source,
+    target,
+    d: generateLink(source, target),
+    isPeer: !!source.data.peerDependencies?.has(target.data.spec),
+  }
+}
+
+function getLinkColor(source: PackageNode, target: PackageNode) {
+  if (!highlightMode)
+    return 'stroke-#8882'
+
+  const s = getCompareHighlight(source)
+  const t = getCompareHighlight(target)
+  const key = s === t ? s : s === 'both' ? t : t === 'both' ? s : 'none'
+  if (key === 'a')
+    return 'stroke-yellow5:30'
+  if (key === 'b')
+    return 'stroke-purple5:30'
+  if (key === 'both')
+    return 'stroke-pink5:30'
+  return 'stroke-#8882'
 }
 
 const hasPeerLinks = computed(() =>
-  [...links.value, ...additionalLinks.value].some(isPeerLink),
+  links.value.some(l => l.isPeer) || additionalLinks.value.some(l => l.isPeer),
 )
 
 function toggleRender() {
@@ -377,11 +432,23 @@ onMounted(() => {
         <svg ref="svgLinks" pointer-events-none absolute left-0 top-0 z-graph-link :width="width" :height="height" data-a11y-skip>
           <g>
             <path
-              v-for="link of [...links, ...additionalLinks]"
+              v-for="link of baseLinks"
               :key="link.id"
-              :d="generateLink(link)!"
-              :class="getLinkColor(link)"
-              :stroke-dasharray="isPeerLink(link) ? '4 4' : undefined"
+              v-memo="[link.d, link.color, link.isPeer]"
+              :d="link.d"
+              :class="link.color"
+              :stroke-dasharray="link.isPeer ? '4 4' : undefined"
+              fill="none"
+            />
+          </g>
+          <g v-if="additionalLinks.length">
+            <path
+              v-for="link of additionalLinks"
+              :key="link.id"
+              v-memo="[link.d, link.color, link.isPeer]"
+              :d="link.d"
+              :class="link.color"
+              :stroke-dasharray="link.isPeer ? '4 4' : undefined"
               fill="none"
             />
           </g>
@@ -391,31 +458,24 @@ onMounted(() => {
             <path
               v-for="link of activeLinks"
               :key="link.id"
-              :d="generateLink(link)!"
-              :stroke-dasharray="isPeerLink(link) ? '4 4' : undefined"
+              v-memo="[link.d, link.isPeer]"
+              :d="link.d"
+              :stroke-dasharray="link.isPeer ? '4 4' : undefined"
               fill="none"
               class="stroke-primary:75"
             />
           </g>
         </svg>
-        <template
-          v-for="node of nodes"
-          :key="node.data.spec"
-        >
-          <template v-if="node.data.spec !== '~root'">
-            <component
-              :is="settings.graphRender === 'normal' ? GraphNode : GraphDot"
-              :ref="(el: any) => nodesRefMap.set(node.data.spec, el?.$el)"
-              :pkg="node.data"
-              :highlight-mode="highlightMode"
-              :style="{
-                left: `${node.x}px`,
-                top: `${node.y}px`,
-                minWidth: settings.graphRender === 'normal' ? `${SPACING.width}px` : undefined,
-              }"
-            />
-          </template>
-        </template>
+        <component
+          :is="settings.graphRender === 'normal' ? GraphNode : GraphDot"
+          v-for="item of renderNodes"
+          :key="item.node.data.spec"
+          :ref="(el: any) => setNodeRef(item.node.data.spec, el)"
+          v-memo="[item.style, settings.graphRender, highlightMode]"
+          :pkg="item.node.data"
+          :highlight-mode="highlightMode"
+          :style="item.style"
+        />
       </div>
     </div>
 
