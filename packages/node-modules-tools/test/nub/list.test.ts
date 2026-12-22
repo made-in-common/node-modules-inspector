@@ -1,11 +1,13 @@
+import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { listPackageDependencies } from '../../src'
 
 // `nub install --lockfile-only` writes `nub.lock` without linking
 // node_modules, which keeps the fixtures small.
+const hasNub = spawnSync('nub', ['--version'], { stdio: 'ignore' }).status === 0
 
-describe('listNubPackageDependencies', () => {
+describe.skipIf(!hasNub && !process.env.CI)('listNubPackageDependencies', () => {
   it('runs with simple fixture', { timeout: 30000 }, async () => {
     const list = await listPackageDependencies({
       cwd: fileURLToPath(new URL('./fixtures/simple', import.meta.url)),

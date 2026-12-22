@@ -4,13 +4,23 @@ import { join } from 'pathe'
 // Mirrors `depPathToFilename` from pnpm (and aube's port of it):
 // `@scope/pkg@1.0.0` -> `@scope+pkg@1.0.0`,
 // `react-dom@18.3.1(react@18.3.1)` -> `react-dom@18.3.1_react@18.3.1`,
-// nested peers `a@1(b@2(c@3))` -> `a@1_b@2_c@3`.
+// nested peers `a@1(b@2(c@3))` -> `a@1_b@2_c@3_`.
 //
 // The reference implementations additionally append a hash suffix once the
 // name exceeds the virtual store dir max length or contains uppercase
 // characters. Those cases are covered by the directory scan in
 // `createVirtualStoreResolver` instead of reimplementing the hash here.
 const FORBIDDEN_CHARS = /[\\/:*?"<>|#]/g
+
+/**
+ * aube and nub report peer-resolved versions (`10.4.20(postcss@8.5.33)`),
+ * where the suffix names the virtual store entry rather than the package
+ * version. `pnpm ls` reports the plain version, and the rest of the tooling
+ * (registry lookups, version comparisons, spec keys) expects that shape.
+ */
+export function stripPeerSuffix(version: string): string {
+  return version.replace(/\(.*\)$/, '')
+}
 
 export function depPathToDirName(depPath: string): string {
   if (depPath.startsWith('file:'))
@@ -59,25 +69,38 @@ export function createVirtualStoreResolver(
     return entries
   }
 
+  function matchInStore(storeName: string, name: string, dirName: string): string | undefined {
+    const storeDir = join(root, 'node_modules', storeName)
+
+    const exact = join(storeDir, dirName, 'node_modules', name)
+    if (fs.existsSync(exact))
+      return exact
+
+    // Peer-suffixed (`react-dom@18.3.1_react@18.3.1`) and hashed directory
+    // names are matched by prefix.
+    const entry = listStoreEntries(storeName)
+      .find(i => i.startsWith(`${dirName}_`) || i.startsWith(`${dirName}+`))
+    if (entry) {
+      const candidate = join(storeDir, entry, 'node_modules', name)
+      if (fs.existsSync(candidate))
+        return candidate
+    }
+
+    return undefined
+  }
+
   return (name, version) => {
     const dirName = depPathToDirName(`${name}@${version}`)
+    const baseVersion = stripPeerSuffix(version)
+    const baseDirName = baseVersion !== version
+      ? depPathToDirName(`${name}@${baseVersion}`)
+      : undefined
 
     for (const storeName of virtualStoreDirs) {
-      const storeDir = join(root, 'node_modules', storeName)
-
-      const exact = join(storeDir, dirName, 'node_modules', name)
-      if (fs.existsSync(exact))
-        return exact
-
-      // Peer-suffixed (`react-dom@18.3.1_react@18.3.1`) and hashed directory
-      // names are matched by prefix.
-      const entry = listStoreEntries(storeName)
-        .find(i => i === dirName || i.startsWith(`${dirName}_`) || i.startsWith(`${dirName}+`))
-      if (entry) {
-        const candidate = join(storeDir, entry, 'node_modules', name)
-        if (fs.existsSync(candidate))
-          return candidate
-      }
+      const match = matchInStore(storeName, name, dirName)
+        || (baseDirName ? matchInStore(storeName, name, baseDirName) : undefined)
+      if (match)
+        return match
     }
 
     // Top level entry - either a hoisted install (`node-linker=hoisted`) or a

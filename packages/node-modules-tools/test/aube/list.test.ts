@@ -1,11 +1,13 @@
+import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { listPackageDependencies } from '../../src'
 
 // `aube install --lockfile-only` writes the lockfile without linking
 // node_modules, which keeps the fixtures small.
+const hasAube = spawnSync('aube', ['--version'], { stdio: 'ignore' }).status === 0
 
-describe('listAubePackageDependencies', () => {
+describe.skipIf(!hasAube && !process.env.CI)('listAubePackageDependencies', () => {
   it('runs with simple fixture', { timeout: 30000 }, async () => {
     const list = await listPackageDependencies({
       cwd: fileURLToPath(new URL('./fixtures/simple', import.meta.url)),

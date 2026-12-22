@@ -5,7 +5,7 @@ import { load as yamlLoad } from 'js-yaml'
 import { dirname, join, relative } from 'pathe'
 import { x } from 'tinyexec'
 import { CLUSTER_DEP_DEV, CLUSTER_DEP_OPTIONAL, CLUSTER_DEP_PROD } from '../../constants'
-import { createVirtualStoreResolver } from './paths'
+import { createVirtualStoreResolver, stripPeerSuffix } from './paths'
 
 export interface PnpmCompatOptions {
   /**
@@ -38,16 +38,6 @@ interface PnpmCompatImporter extends PnpmCompatPackageNode {
   path: string
 }
 
-/**
- * aube and nub report peer-resolved versions (`postcss@8.5.33(postcss@8.5.33)`),
- * where the suffix names the virtual store entry rather than the package
- * version. `pnpm ls` reports the plain version, and the rest of the tooling
- * (registry lookups, version comparisons, spec keys) expects that shape.
- */
-function stripPeerSuffix(version: string): string {
-  return version.replace(/\(.*\)$/, '')
-}
-
 async function getVersion(config: PnpmCompatOptions, options: ListPackageDependenciesOptions) {
   try {
     const raw = await x(config.binary, ['--version'], { throwOnError: true, nodeOptions: { cwd: options.cwd } })
@@ -78,21 +68,31 @@ async function resolveRoot(config: PnpmCompatOptions, options: ListPackageDepend
   }
 }
 
-async function runJson<T>(
+async function runLsJson(
   config: PnpmCompatOptions,
   args: string[],
   options: ListPackageDependenciesOptions,
-): Promise<T> {
-  const { stdout } = await x(config.binary, args, {
-    throwOnError: true,
+): Promise<PnpmCompatImporter[]> {
+  const { parseJsonStreamWithConcatArrays } = await import('../../json-parse-stream')
+  const proc = x(config.binary, args, {
     nodeOptions: { cwd: options.cwd, stdio: 'pipe' },
   })
-  try {
-    return JSON.parse(stdout) as T
-  }
-  catch (err) {
-    throw new Error(`Failed to parse \`${config.binary} ${args.join(' ')}\` output: ${(err as Error).message}`)
-  }
+  const child = proc.process!
+  child.stderr?.resume()
+  const exitPromise = new Promise<void>((resolve, reject) => {
+    child.once('error', reject)
+    child.once('close', (code) => {
+      if (code && code !== 0)
+        reject(new Error(`\`${config.binary} ${args.join(' ')}\` exited with code ${code}`))
+      else
+        resolve()
+    })
+  })
+  const [importers] = await Promise.all([
+    parseJsonStreamWithConcatArrays<PnpmCompatImporter>(child.stdout!, `${config.binary} ls`),
+    exitPromise,
+  ])
+  return importers
 }
 
 /**
@@ -136,16 +136,7 @@ async function getWorkspaceImporters(
     return []
 
   try {
-    const { stdout } = await x(config.binary, [...baseArgs, '-r'], {
-      throwOnError: true,
-      nodeOptions: { cwd: options.cwd, stdio: 'pipe' },
-    })
-    const trimmed = stdout.trim()
-    // aube answers a standalone project with an empty body rather than `[]`.
-    if (!trimmed)
-      return []
-    const parsed = JSON.parse(trimmed) as PnpmCompatImporter[]
-    return Array.isArray(parsed) ? parsed : []
+    return await runLsJson(config, [...baseArgs, '-r'], options)
   }
   catch {
     console.warn(`\`${config.binary} ls --recursive\` failed, listing the root importer only`)
@@ -159,12 +150,9 @@ async function getImporters(
   options: ListPackageDependenciesOptions,
 ): Promise<PnpmCompatImporter[]> {
   const baseArgs = ['ls', '--json', '--depth', String(options.depth)]
-  const importers = await runJson<PnpmCompatImporter[]>(config, baseArgs, options)
+  const importers = await runLsJson(config, baseArgs, options)
 
-  if (!Array.isArray(importers))
-    throw new Error(`Failed to parse \`${config.binary} ls\` output, expected an array but got: ${typeof importers}`)
-
-  if (!options.monorepo)
+  if (!options.monorepo || options.workspace === false)
     return importers
 
   // `-r` lists workspace packages without the root importer, so both runs are
@@ -175,7 +163,7 @@ async function getImporters(
   return [...importers, ...workspaceImporters.filter(i => !seen.has(i.path))]
 }
 
-async function getCatalogs(root: string, manifests: string[]): Promise<Record<string, Record<string, string> | undefined>> {
+async function getCatalogs(root: string, manifests: string[]): Promise<Record<string, Record<string, string>>> {
   for (const manifest of manifests) {
     const filepath = join(root, manifest)
     if (fs.existsSync(filepath)) {
@@ -206,7 +194,9 @@ export function createListPackageDependencies(config: PnpmCompatOptions) {
   ): Promise<ListPackageDependenciesRawResult> {
     const root = await resolveRoot(config, options)
     const importers = await getImporters(config, root, options)
-    const catalogsMap = await getCatalogs(root, config.workspaceManifests)
+    const catalogsMap = options.workspace === false
+      ? {}
+      : await getCatalogs(root, config.workspaceManifests)
     const resolveFilepath = createVirtualStoreResolver(root, config.virtualStoreDirs)
     const packages = new Map<string, PackageNodeRaw>()
 
@@ -247,7 +237,8 @@ export function createListPackageDependencies(config: PnpmCompatOptions) {
       level: number,
       clusters: Iterable<string>,
     ): PackageNodeRaw {
-      const version = stripPeerSuffix(raw.version || '0.0.0')
+      const rawVersion = raw.version || '0.0.0'
+      const version = stripPeerSuffix(rawVersion)
       const spec = `${aliasName}@${version}`
 
       let node = packages.get(spec)
@@ -256,7 +247,7 @@ export function createListPackageDependencies(config: PnpmCompatOptions) {
           spec,
           name: aliasName,
           version,
-          filepath: resolveFilepath(aliasName, version) || join(root, 'node_modules', aliasName),
+          filepath: resolveFilepath(aliasName, rawVersion) || join(root, 'node_modules', aliasName),
           dependencies: new Set(),
           workspace: false,
           clusters: new Set(),
@@ -313,7 +304,7 @@ export function createListPackageDependencies(config: PnpmCompatOptions) {
       packageManager: config.packageManager,
       packageManagerVersion: await getVersion(config, options),
       packages,
-      catalogs: catalogsMap as Record<string, Record<string, string>>,
+      catalogs: catalogsMap,
     }
   }
 }
