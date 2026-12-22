@@ -15,7 +15,7 @@
     "web:dev": "pnpm -C packages/node-modules-inspector run web:dev",
     "web:build": "pnpm -C packages/node-modules-inspector run web:build",
     "prepare": "npx simple-git-hooks && pnpm -C packages/node-modules-inspector run dev:prepare && skills-npm",
-    "lint": "pnpm -C packages/node-modules-inspector run dev:prepare && eslint .",
+    "lint": "(test -f packages/node-modules-inspector/src/.nuxt/eslint.config.mjs || (cd packages/node-modules-inspector/src && nuxi prepare)) && eslint .",
     "test": "vitest",
     "test:e2e": "playwright test --project=dev --project=build --project=webcontainer --project=instant --project=build-subbase",
     "test:a11y": "playwright test --project=a11y",
