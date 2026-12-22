@@ -4,6 +4,7 @@ import type { ListPackagesNpmMetaLatestOptions, ListPackagesNpmMetaOptions } fro
 import { getLatestVersion, getLatestVersionBatch } from 'fast-npm-meta'
 import { getSupplyChainScore } from 'node-modules-tools'
 import pLimit from 'p-limit'
+import { normalizeKey } from 'unstorage'
 import { isNpmMetaLatestValid } from './utils'
 import { addPackagesNpmVulnerabilityMeta } from './vulnerable-info'
 
@@ -12,10 +13,13 @@ const DAY = HOUR * 24
 
 async function fetchBatch(
   specs: string[],
-  onResult: (result: ResolvedPackageVersionWithMetadata) => void,
+  onResult: (result: ResolvedPackageVersionWithMetadata) => void | Promise<void>,
 ) {
-  const promises: Promise<void>[] = []
   const missingSpecs = new Set<string>()
+  if (!specs.length)
+    return { missing: missingSpecs }
+
+  const promises: Promise<void>[] = []
   const BATCH_SIZE = 10
   const limit = pLimit(10)
 
@@ -24,15 +28,17 @@ async function fetchBatch(
     promises.push(limit(async () => {
       try {
         const result = await getLatestVersionBatch(queue, { metadata: true })
+        const writes: (void | Promise<void>)[] = []
         result.forEach((r, idx) => {
           if ('publishedAt' in r && r.publishedAt) {
-            onResult(r)
+            writes.push(onResult(r))
           }
           else {
             console.warn('Failed to get publishedAt for:', r)
             missingSpecs.add(queue[idx]!)
           }
         })
+        await Promise.all(writes)
       }
       catch {
         for (const spec of queue)
@@ -51,7 +57,7 @@ async function fetchBatch(
           const result = await getLatestVersion(spec, { metadata: true })
           if ('publishedAt' in result && result.publishedAt) {
             missingSpecs.delete(spec)
-            onResult(result)
+            await onResult(result)
           }
         }
         catch {}
@@ -71,8 +77,11 @@ export async function getPackagesNpmMeta(
   const { storageNpmMeta: storage } = options
 
   const map = new Map<string, NpmMeta>()
-  const known = await storage.keys()
-  const unknown = packages.filter(p => !known.includes(p))
+  if (!packages.length)
+    return map
+
+  const known = new Set((await storage.keys()).map(k => normalizeKey(k)))
+  const unknown = packages.filter(p => !known.has(normalizeKey(p)))
 
   const {
     missing,
@@ -85,23 +94,25 @@ export async function getPackagesNpmMeta(
     map.set(spec, meta)
     await storage.setItem(spec, meta)
   })
-  await addPackagesNpmVulnerabilityMeta(packages, options)
+
   if (missing.size) {
     console.warn('Failed to get npm meta for:', [...missing])
   }
 
   await Promise.all(packages.map(async (p) => {
     if (!map.has(p)) {
-      const date = await storage.getItem(p)
-      if (date)
-        map.set(p, date)
+      const meta = await storage.getItem(p)
+      if (meta)
+        map.set(p, meta)
     }
   }))
 
+  await addPackagesNpmVulnerabilityMeta(packages, options, map)
+
   // Computed fresh on every read (never persisted) so a cache entry written
   // before this signal existed still gets a correct, up-to-date score.
-  for (const meta of map.values())
-    meta.supplyChainScore = getSupplyChainScore(meta)
+  for (const [spec, meta] of map)
+    map.set(spec, { ...meta, supplyChainScore: getSupplyChainScore(meta) })
 
   return map
 }
@@ -113,6 +124,8 @@ export async function getPackagesNpmMetaLatest(
   const { storageNpmMetaLatest: storage } = options
 
   const map = new Map<string, NpmMetaLatest>()
+  if (!packages.length)
+    return map
 
   packages.forEach((p) => {
     if (p.split(/@/g).length >= 3)
@@ -163,8 +176,8 @@ export async function getPackagesNpmMetaLatest(
 
   // Computed fresh on every read (never persisted) so a cache entry written
   // before this signal existed still gets a correct, up-to-date score.
-  for (const meta of map.values())
-    meta.supplyChainScore = getSupplyChainScore(meta)
+  for (const [name, meta] of map)
+    map.set(name, { ...meta, supplyChainScore: getSupplyChainScore(meta) })
 
   return map
 }
