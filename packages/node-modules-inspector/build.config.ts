@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineBuildConfig } from 'unbuild'
 
 export default defineBuildConfig({
@@ -24,5 +25,9 @@ export default defineBuildConfig({
     inlineDependencies: [
       '@antfu/utils',
     ],
+    dts: {
+      // Avoid loading the full Nuxt .nuxt/tsconfig.json when bundling Node entry dts.
+      tsconfig: fileURLToPath(new URL('./tsconfig.build.json', import.meta.url)),
+    },
   },
 })
