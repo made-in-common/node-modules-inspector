@@ -1,12 +1,20 @@
 import type { PackageDependencyHierarchy } from '@pnpm/list'
 import type { ProjectManifest } from '@pnpm/types'
 import type { ListPackageDependenciesOptions, ListPackageDependenciesRawResult, PackageNodeRaw } from '../../types'
+import type { PnpmModulesManifest, PnpmWorkspaceConfig } from './lockfile'
 import fs from 'node:fs'
-import { load as yamlLoad } from 'js-yaml'
-import { dirname, join, normalize, relative } from 'pathe'
+import { dirname, join, relative } from 'pathe'
 import { x } from 'tinyexec'
 import { CLUSTER_DEP_DEV, CLUSTER_DEP_PROD } from '../../constants'
 import { JsonParseStreamError } from '../../json-parse-stream'
+import {
+  getPnpmVersionFromDisk,
+  readPnpmModulesYaml,
+  readPnpmWorkspaceYaml,
+  resolveDependenciesNodeModulesDir,
+  resolvePnpmRootFromDisk,
+  tryListPnpmDependenciesFromLockfile,
+} from './lockfile'
 
 type PnpmPackageNode = Pick<ProjectManifest, 'description' | 'license' | 'author' | 'homepage'> & {
   alias: string | undefined
@@ -28,6 +36,10 @@ type PnpmDependencyHierarchy = Pick<PackageDependencyHierarchy, 'name' | 'versio
   }
 
 async function resolveRoot(options: ListPackageDependenciesOptions) {
+  const fromDisk = resolvePnpmRootFromDisk(options)
+  if (fromDisk)
+    return fromDisk
+
   let raw: string | undefined
   if (options.workspace === false) {
     try {
@@ -61,7 +73,15 @@ async function resolveRoot(options: ListPackageDependenciesOptions) {
   return raw ? dirname(raw) : options.cwd
 }
 
-async function getPnpmVersion(options: ListPackageDependenciesOptions) {
+async function getPnpmVersion(
+  options: ListPackageDependenciesOptions,
+  root: string,
+  modulesManifest: PnpmModulesManifest | null,
+) {
+  const fromDisk = await getPnpmVersionFromDisk(options, root, modulesManifest)
+  if (fromDisk)
+    return fromDisk
+
   try {
     const raw = await x('pnpm', ['--version'], { throwOnError: true, nodeOptions: { cwd: options.cwd } })
     return raw.stdout.trim()
@@ -107,43 +127,26 @@ async function getDependenciesTree(options: ListPackageDependenciesOptions): Pro
   return json
 }
 
-export async function getCatalogs(root: string): Promise<Record<string, Record<string, string>>> {
-  if (!fs.existsSync(join(root, 'pnpm-workspace.yaml')))
+function extractCatalogs(data: PnpmWorkspaceConfig | null): Record<string, Record<string, string>> {
+  if (!data)
     return {}
-  const raw = await fs.promises.readFile(join(root, 'pnpm-workspace.yaml'), 'utf-8')
-  const data = yamlLoad(raw) as any || {}
   return {
     ...data.catalogs || {},
-    default: data.catalog,
+    default: data.catalog as Record<string, string>,
   }
 }
 
-const NODE_MODULES_SEGMENT = '/node_modules'
-
-/**
- * Resolve the `node_modules` directory where the alias symlinks for a
- * package's direct dependencies live.
- *
- * With pnpm's isolated layout a package sits at `<dir>/node_modules/<name>`
- * and its dependencies are symlinked as siblings inside that same
- * `<dir>/node_modules`. For workspace and linked packages (which are not
- * inside a `node_modules` directory) the dependencies live in the package's
- * own nested `node_modules`.
- */
-function resolveDependenciesNodeModulesDir(filepath: string): string {
-  const path = normalize(filepath)
-  const index = path.lastIndexOf(`${NODE_MODULES_SEGMENT}/`)
-  return index === -1
-    ? join(path, 'node_modules')
-    : path.slice(0, index + NODE_MODULES_SEGMENT.length)
+export async function getCatalogs(root: string): Promise<Record<string, Record<string, string>>> {
+  const data = await readPnpmWorkspaceYaml(root)
+  return extractCatalogs(data)
 }
 
-export async function listPackageDependencies(
+export async function listPnpmPackagesFromCli(
   options: ListPackageDependenciesOptions,
-): Promise<ListPackageDependenciesRawResult> {
-  const root = await resolveRoot(options) || options.cwd
+  root: string,
+  catalogsMap: Record<string, Record<string, string>>,
+): Promise<Map<string, PackageNodeRaw>> {
   const tree = await getDependenciesTree(options)
-  const catalogsMap = await getCatalogs(root)
   const packages = new Map<string, PackageNodeRaw>()
 
   const workspacePackages = tree.map((pkg) => {
@@ -266,10 +269,29 @@ export async function listPackageDependencies(
     }
   }
 
+  return packages
+}
+
+export async function listPackageDependencies(
+  options: ListPackageDependenciesOptions,
+): Promise<ListPackageDependenciesRawResult> {
+  const root = await resolveRoot(options) || options.cwd
+  const [modulesManifest, workspaceYaml] = await Promise.all([
+    readPnpmModulesYaml(root),
+    readPnpmWorkspaceYaml(root),
+  ])
+  const catalogsMap = extractCatalogs(workspaceYaml)
+
+  const [packages, packageManagerVersion] = await Promise.all([
+    tryListPnpmDependenciesFromLockfile(options, root, catalogsMap, modulesManifest, workspaceYaml)
+      .then(fast => fast ?? listPnpmPackagesFromCli(options, root, catalogsMap)),
+    getPnpmVersion(options, root, modulesManifest),
+  ])
+
   return {
     root,
     packageManager: 'pnpm',
-    packageManagerVersion: await getPnpmVersion(options),
+    packageManagerVersion,
     packages,
     catalogs: catalogsMap,
   }
