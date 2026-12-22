@@ -1,6 +1,6 @@
 import type { NpmMeta, NpmMetaLatest, PackageNode } from 'node-modules-tools'
 import { CLUSTER_DEP_DEV, CLUSTER_DEP_OPTIONAL, CLUSTER_DEP_PROD } from 'node-modules-tools/constants'
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive } from 'vue'
 import { buildVersionToPackagesMap } from '../utils/maps'
 import { rawNpmMeta, rawNpmMetaLatest, rawPayload, rawReferencePayload } from './data'
 import { filters, filterSelectPredicate, filtersExcludePredicate } from './filters'
@@ -34,39 +34,36 @@ function createComputedPayload(getter: () => PackageNode[]) {
   }
 
   const getList = (specs: Iterable<string>): PackageNode[] => {
-    return Array.from(function* () {
-      for (const spec of specs) {
-        const pkg = get(spec)
-        if (pkg)
-          yield pkg
-      }
-    }())
+    const result: PackageNode[] = []
+    for (const spec of specs) {
+      const pkg = get(spec)
+      if (pkg)
+        result.push(pkg)
+    }
+    return result
   }
 
-  const _cacheList = {
-    dependencies: new Map<string, PackageNode[]>(),
-    dependents: new Map<string, PackageNode[]>(),
-    flatDependencies: new Map<string, PackageNode[]>(),
-    flatDependents: new Map<string, PackageNode[]>(),
-  }
-
-  const _cacheFlatClusters = new Map<string, Set<string>>()
-
-  watch(packages, () => {
-    _cacheList.dependencies.clear()
-    _cacheList.dependents.clear()
-    _cacheList.flatDependencies.clear()
-    _cacheList.flatDependents.clear()
-    _cacheFlatClusters.clear()
+  const _cache = computed(() => {
+    void packages.value
+    return {
+      dependencies: new Map<string, PackageNode[]>(),
+      dependents: new Map<string, PackageNode[]>(),
+      flatDependencies: new Map<string, PackageNode[]>(),
+      flatDependents: new Map<string, PackageNode[]>(),
+      flatDependenciesSet: new Map<string, Set<PackageNode>>(),
+      flatDependentsSet: new Map<string, Set<PackageNode>>(),
+      flatClusters: new Map<string, Set<string>>(),
+    }
   })
 
-  function cachedGetList(key: keyof typeof _cacheList): (pkg: PackageNode) => PackageNode[] {
+  function cachedGetList(key: 'dependencies' | 'dependents' | 'flatDependencies' | 'flatDependents'): (pkg: PackageNode) => PackageNode[] {
     return (pkg) => {
-      const cached = _cacheList[key].get(pkg.spec)
+      const bucket = _cache.value[key]
+      const cached = bucket.get(pkg.spec)
       if (cached)
         return cached
       const result = getList(pkg[key])
-      _cacheList[key].set(pkg.spec, result)
+      bucket.set(pkg.spec, result)
       return result
     }
   }
@@ -76,8 +73,27 @@ function createComputedPayload(getter: () => PackageNode[]) {
   const dependencies = cachedGetList('dependencies')
   const dependents = cachedGetList('dependents')
 
+  function cachedGetSet(
+    key: 'flatDependenciesSet' | 'flatDependentsSet',
+    listFn: (pkg: PackageNode) => PackageNode[],
+  ): (pkg: PackageNode) => Set<PackageNode> {
+    return (pkg) => {
+      const bucket = _cache.value[key]
+      const cached = bucket.get(pkg.spec)
+      if (cached)
+        return cached
+      const result = new Set(listFn(pkg))
+      bucket.set(pkg.spec, result)
+      return result
+    }
+  }
+
+  const flatDependenciesSet = cachedGetSet('flatDependenciesSet', flatDependencies)
+  const flatDependentsSet = cachedGetSet('flatDependentsSet', flatDependents)
+
   function flatClusters(pkg: PackageNode) {
-    const cached = _cacheFlatClusters.get(pkg.spec)
+    const bucket = _cache.value.flatClusters
+    const cached = bucket.get(pkg.spec)
     if (cached)
       return cached
     const result = new Set(pkg.clusters)
@@ -86,7 +102,7 @@ function createComputedPayload(getter: () => PackageNode[]) {
         result.add(cluster)
       }
     }
-    _cacheFlatClusters.set(pkg.spec, result)
+    bucket.set(pkg.spec, result)
     return result
   }
 
@@ -114,6 +130,8 @@ function createComputedPayload(getter: () => PackageNode[]) {
     dependents,
     flatDependents,
     flatDependencies,
+    flatDependentsSet,
+    flatDependenciesSet,
     flatClusters,
     isInDepCluster,
   })
@@ -215,9 +233,13 @@ export function getNpmMetaLatest(input: PackageNode | string): NpmMetaLatest | n
   const pkg = payloads.main.get(input)
   if (!pkg)
     return null
-  return [pkg.resolved.npmMetaLatest, rawNpmMetaLatest.value.get(pkg.name)]
-    .filter(x => !!x)
-    .sort((a, b) => b.fetechedAt - a.fetechedAt)[0] || null
+  const resolved = pkg.resolved.npmMetaLatest
+  const fetched = rawNpmMetaLatest.value.get(pkg.name)
+  if (!resolved)
+    return fetched || null
+  if (!fetched)
+    return resolved
+  return resolved.fetechedAt >= fetched.fetechedAt ? resolved : fetched
 }
 
 export function getPublishTime(input: PackageNode | string) {
