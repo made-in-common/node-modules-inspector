@@ -21,7 +21,9 @@ function createBatchedStorage<T extends StorageValue>(backing: Storage<T>) {
   let data: Map<string, T> | null = null
   let loadPromise: Promise<Map<string, T>> | null = null
   let flushPromise: Promise<void> | null = null
-  let dirty = false
+  const dirtyKeys = new Set<string>()
+  const deletedKeys = new Set<string>()
+  const isDirty = () => dirtyKeys.size > 0 || deletedKeys.size > 0
 
   async function _load(): Promise<Map<string, T>> {
     const map = new Map<string, T>()
@@ -49,15 +51,16 @@ function createBatchedStorage<T extends StorageValue>(backing: Storage<T>) {
         await Promise.all(legacyKeys.map(key => limit(async () => {
           try {
             const item = await backing.getItem(key) as T | null
-            if (item && typeof item === 'object')
-              map.set(normalizeKey(key), item)
+            if (item && typeof item === 'object') {
+              const normalized = normalizeKey(key)
+              map.set(normalized, item)
+              dirtyKeys.add(normalized)
+            }
           }
           catch {
             // Skip corrupt individual legacy entry
           }
         })))
-        if (map.size)
-          dirty = true
       }
     }
     catch {
@@ -65,7 +68,7 @@ function createBatchedStorage<T extends StorageValue>(backing: Storage<T>) {
     }
 
     data = map
-    if (dirty)
+    if (isDirty())
       await flush()
     return map
   }
@@ -82,31 +85,75 @@ function createBatchedStorage<T extends StorageValue>(backing: Storage<T>) {
   }
 
   async function flush(): Promise<void> {
-    if (!dirty || !data)
-      return
     if (flushPromise) {
       await flushPromise
-      if (!dirty)
-        return
+      return flush()
     }
-    dirty = false
-    const snapshot = Object.fromEntries(data)
+    if (!isDirty() || !data)
+      return
+
+    const pendingDirty = new Map<string, T>()
+    for (const k of dirtyKeys) {
+      const v = data.get(k)
+      if (v !== undefined)
+        pendingDirty.set(k, v)
+    }
+    const pendingDeleted = new Set(deletedKeys)
+    dirtyKeys.clear()
+    deletedKeys.clear()
+
+    let writeFailed = false
     flushPromise = (async () => {
       try {
-        await backing.setItem(CACHE_INDEX_KEY, snapshot as unknown as T)
+        const merged: Record<string, T> = {}
+        try {
+          const raw = await backing.getItem(CACHE_INDEX_KEY) as unknown
+          if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+            for (const [k, v] of Object.entries(raw as Record<string, T>)) {
+              if (v && typeof v === 'object')
+                merged[normalizeKey(k)] = v
+            }
+          }
+        }
+        catch {
+          // Corrupt or unreadable existing index; fall back to local state
+        }
+
+        if (!Object.keys(merged).length && data) {
+          for (const [k, v] of data)
+            merged[k] = v
+        }
+
+        for (const k of pendingDeleted)
+          delete merged[k]
+        for (const [k, v] of pendingDirty)
+          merged[k] = v
+
+        await backing.setItem(CACHE_INDEX_KEY, merged as unknown as T)
       }
       catch {
-        // Cache write failure is non-fatal (e.g. read-only filesystem)
+        // Cache write failure is non-fatal (e.g. read-only filesystem); retry on next flush
+        writeFailed = true
+        for (const k of pendingDirty.keys()) {
+          if (!deletedKeys.has(k))
+            dirtyKeys.add(k)
+        }
+        for (const k of pendingDeleted) {
+          if (!dirtyKeys.has(k))
+            deletedKeys.add(k)
+        }
       }
       finally {
         flushPromise = null
       }
     })()
     await flushPromise
+    if (!writeFailed && isDirty())
+      await flush()
   }
 
   function invalidate(): void {
-    if (!dirty)
+    if (!isDirty() && !flushPromise)
       data = null
   }
 
@@ -120,12 +167,17 @@ function createBatchedStorage<T extends StorageValue>(backing: Storage<T>) {
     return (await ensureLoaded()).get(normalizeKey(key)) ?? null
   }
   async function setItem(key: string, value: T) {
-    ;(await ensureLoaded()).set(normalizeKey(key), value)
-    dirty = true
+    const normalized = normalizeKey(key)
+    ;(await ensureLoaded()).set(normalized, value)
+    deletedKeys.delete(normalized)
+    dirtyKeys.add(normalized)
   }
   async function removeItem(key: string) {
-    if ((await ensureLoaded()).delete(normalizeKey(key)))
-      dirty = true
+    const normalized = normalizeKey(key)
+    if ((await ensureLoaded()).delete(normalized)) {
+      dirtyKeys.delete(normalized)
+      deletedKeys.add(normalized)
+    }
   }
 
   const storage = {

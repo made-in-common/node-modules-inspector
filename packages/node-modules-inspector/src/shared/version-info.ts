@@ -26,24 +26,26 @@ async function fetchBatch(
   for (let i = 0; i < specs.length; i += BATCH_SIZE) {
     const queue = specs.slice(i, i + BATCH_SIZE)
     promises.push(limit(async () => {
+      let result: Awaited<ReturnType<typeof getLatestVersionBatch>>
       try {
-        const result = await getLatestVersionBatch(queue, { metadata: true })
-        const writes: (void | Promise<void>)[] = []
-        result.forEach((r, idx) => {
-          if ('publishedAt' in r && r.publishedAt) {
-            writes.push(onResult(r))
-          }
-          else {
-            console.warn('Failed to get publishedAt for:', r)
-            missingSpecs.add(queue[idx]!)
-          }
-        })
-        await Promise.all(writes)
+        result = await getLatestVersionBatch(queue, { metadata: true })
       }
       catch {
         for (const spec of queue)
           missingSpecs.add(spec)
+        return
       }
+      const writes: (void | Promise<void>)[] = []
+      result.forEach((r, idx) => {
+        if ('publishedAt' in r && r.publishedAt) {
+          writes.push(onResult(r))
+        }
+        else {
+          console.warn('Failed to get publishedAt for:', r)
+          missingSpecs.add(queue[idx]!)
+        }
+      })
+      await Promise.allSettled(writes)
     }))
   }
 
@@ -53,14 +55,17 @@ async function fetchBatch(
   if (missingSpecs.size) {
     await Promise.all(
       Array.from(missingSpecs).map(spec => limit(async () => {
+        let result: Awaited<ReturnType<typeof getLatestVersion>>
         try {
-          const result = await getLatestVersion(spec, { metadata: true })
-          if ('publishedAt' in result && result.publishedAt) {
-            missingSpecs.delete(spec)
-            await onResult(result)
-          }
+          result = await getLatestVersion(spec, { metadata: true })
         }
-        catch {}
+        catch {
+          return
+        }
+        if ('publishedAt' in result && result.publishedAt) {
+          missingSpecs.delete(spec)
+          await Promise.allSettled([onResult(result)])
+        }
       })),
     )
   }

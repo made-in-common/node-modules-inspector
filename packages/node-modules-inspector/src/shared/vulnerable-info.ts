@@ -32,12 +32,15 @@ const AuditLevel: Record<AuditLevelString, number> = {
   critical: 4,
 }
 
+const UNKNOWN_VULNERABILITY = Symbol('unknown-vulnerability')
+type VulnerabilityCheckResult = ResolvedVulnerability | null | typeof UNKNOWN_VULNERABILITY
+
 const HOUR = 1000 * 60 * 60
 export const VULNERABILITY_CACHE_TTL = 24 * HOUR
 
 const registry = 'https://registry.npmjs.org'
 
-async function getVulnerabilitiesBatch(dependencies: string[]): Promise<(ResolvedVulnerability | null)[]> {
+async function getVulnerabilitiesBatch(dependencies: string[]): Promise<VulnerabilityCheckResult[]> {
   const payload = new Map<string, Set<string>>()
   const dependencyInfo: ({ name: string, version: string } | null)[] = []
 
@@ -86,12 +89,14 @@ async function getVulnerabilitiesBatch(dependencies: string[]): Promise<(Resolve
 
     let highestVulnerability: ResolvedVulnerability | null = null
     for (const vulnerability of advisories) {
+      if (typeof vulnerability?.vulnerable_versions !== 'string')
+        return UNKNOWN_VULNERABILITY
       let isVulnerable = false
       try {
         isVulnerable = satisfies(info.version, vulnerability.vulnerable_versions)
       }
       catch {
-        continue
+        return UNKNOWN_VULNERABILITY
       }
       const level = AuditLevel[vulnerability.severity]
       if (isVulnerable && level && (!highestVulnerability || level > AuditLevel[highestVulnerability.level])) {
@@ -110,7 +115,7 @@ async function getVulnerabilitiesBatch(dependencies: string[]): Promise<(Resolve
 
 async function fetchBatch(
   specs: string[],
-  onResult: (spec: string, result: ResolvedVulnerability | null) => void | Promise<void>,
+  onResult: (spec: string, result: VulnerabilityCheckResult) => void | Promise<void>,
 ) {
   const failedSpecs = new Set<string>()
   if (!specs.length)
@@ -123,14 +128,16 @@ async function fetchBatch(
   for (let i = 0; i < specs.length; i += BATCH_SIZE) {
     const queue = specs.slice(i, i + BATCH_SIZE)
     promises.push(limit(async () => {
+      let results: VulnerabilityCheckResult[]
       try {
-        const results = await getVulnerabilitiesBatch(queue)
-        await Promise.all(queue.map((spec, idx) => onResult(spec, results[idx] ?? null)))
+        results = await getVulnerabilitiesBatch(queue)
       }
       catch {
         for (const spec of queue)
           failedSpecs.add(spec)
+        return
       }
+      await Promise.allSettled(queue.map((spec, idx) => onResult(spec, results[idx] ?? null)))
     }))
   }
 
@@ -140,14 +147,16 @@ async function fetchBatch(
   if (failedSpecs.size) {
     await Promise.all(
       Array.from(failedSpecs).map(spec => limit(async () => {
+        let results: VulnerabilityCheckResult[]
         try {
-          const results = await getVulnerabilitiesBatch([spec])
-          failedSpecs.delete(spec)
-          await onResult(spec, results[0] ?? null)
+          results = await getVulnerabilitiesBatch([spec])
         }
         catch {
           // Keep in failedSpecs
+          return
         }
+        failedSpecs.delete(spec)
+        await Promise.allSettled([onResult(spec, results[0] ?? null)])
       })),
     )
   }
@@ -185,6 +194,8 @@ export async function addPackagesNpmVulnerabilityMeta(
     return
 
   const { failed } = await fetchBatch(toCheck, async (spec, r) => {
+    if (r === UNKNOWN_VULNERABILITY)
+      return
     const oldMeta = metaBySpec.get(spec)
     if (!oldMeta)
       return

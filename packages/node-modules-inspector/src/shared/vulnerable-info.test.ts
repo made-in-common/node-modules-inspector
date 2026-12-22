@@ -172,4 +172,58 @@ describe('addPackagesNpmVulnerabilityMeta', () => {
     expect(warnSpy).not.toHaveBeenCalled()
     expect((await storageNpmMeta.getItem('a@1.0.0'))?.vulnerability?.title).toBe('Issue A')
   })
+
+  it('does not repeat HTTP requests when storage.setItem rejects', async () => {
+    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverMemory() })
+    await storageNpmMeta.setItem('a@1.0.0', { publishedAt: 1700000000000 })
+    await storageNpmMeta.setItem('b@1.0.0', { publishedAt: 1700000000000 })
+
+    storageNpmMeta.setItem = (async () => {
+      throw new Error('QuotaExceededError')
+    }) as typeof storageNpmMeta.setItem
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(createJsonResponse({}))
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await addPackagesNpmVulnerabilityMeta(['a@1.0.0', 'b@1.0.0'], { storageNpmMeta })
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(warnSpy).not.toHaveBeenCalled()
+  })
+
+  it('skips caching and preserves existing vulnerability when advisory evaluation throws', async () => {
+    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverMemory() })
+    const existingVuln = {
+      title: 'Existing advisory',
+      url: 'https://github.com/advisories/GHSA-existing',
+      level: 'high' as const,
+    }
+    await storageNpmMeta.setItem('pkg@1.0.0', {
+      publishedAt: 1700000000000,
+      vulnerability: existingVuln,
+    })
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => createJsonResponse({
+      pkg: [{
+        id: '1',
+        url: 'https://github.com/advisories/GHSA-bad',
+        title: 'Malformed payload',
+        severity: 'critical',
+        vulnerable_versions: null,
+        cwe: [],
+        cvss: {},
+      }],
+    }))
+
+    await addPackagesNpmVulnerabilityMeta(['pkg@1.0.0'], { storageNpmMeta })
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+    const stored = await storageNpmMeta.getItem('pkg@1.0.0') as NpmMeta & { vulnerabilityCheckedAt?: number }
+    expect(stored.vulnerability).toEqual(existingVuln)
+    expect(stored.vulnerabilityCheckedAt).toBeUndefined()
+
+    // Because it was not stamped as checked, a subsequent run re-checks it
+    await addPackagesNpmVulnerabilityMeta(['pkg@1.0.0'], { storageNpmMeta })
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+  })
 })

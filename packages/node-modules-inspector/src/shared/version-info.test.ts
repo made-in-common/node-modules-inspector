@@ -98,4 +98,30 @@ describe('getPackagesNpmMeta', () => {
     expect(second.get('@types/node@22.0.0')?.publishedAt).toBe(new Date('2025-01-01T00:00:00.000Z').getTime())
     expect(second.get('@vue/reactivity@3.5.0')?.vulnerability?.title).toBe('Test advisory')
   })
+
+  it('does not repeat HTTP requests when storage.setItem rejects', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nmi-version-info-err-'))
+    tempDirs.push(dir)
+    const storageNpmMeta = createStorage<NpmMeta>({
+      driver: driverFs({ base: dir }),
+    })
+
+    storageNpmMeta.setItem = (async () => {
+      throw new Error('QuotaExceededError')
+    }) as typeof storageNpmMeta.setItem
+
+    getLatestVersionBatchMock.mockResolvedValue([
+      { name: 'lodash', version: '4.17.21', publishedAt: '2025-01-01T00:00:00.000Z' },
+    ])
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    )
+
+    const result = await getPackagesNpmMeta(['lodash@4.17.21'], { storageNpmMeta })
+
+    expect(getLatestVersionBatchMock).toHaveBeenCalledTimes(1)
+    expect(getLatestVersionMock).not.toHaveBeenCalled()
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(result.get('lodash@4.17.21')?.publishedAt).toBe(new Date('2025-01-01T00:00:00.000Z').getTime())
+  })
 })

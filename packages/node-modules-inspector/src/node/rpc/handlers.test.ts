@@ -196,4 +196,84 @@ describe('createInspectorRpcHandlers batched cache & options', () => {
     expect(getPackagesNpmMetaMock).not.toHaveBeenCalled()
     expect(getPackagesNpmMetaLatestMock).toHaveBeenCalledTimes(1)
   })
+
+  it('waits for pending flush, restores dirty keys on write failure, and preserves other instances keys on flush', async () => {
+    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverMemory() })
+    const storageNpmMetaLatest = createStorage<NpmMetaLatest>({ driver: driverMemory() })
+
+    // Seed initial index with one entry
+    await storageNpmMeta.setItem('__cache-index__.json', {
+      'existing@1.0.0': { publishedAt: 1000 },
+    } as unknown as NpmMeta)
+
+    // Handler 1 & Handler 2 both load the initial index
+    const handlers1 = createInspectorRpcHandlers({
+      cwd: '/tmp',
+      mode: 'dev',
+      quiet: true,
+      storageNpmMeta,
+      storageNpmMetaLatest,
+    })
+    const handlers2 = createInspectorRpcHandlers({
+      cwd: '/tmp',
+      mode: 'dev',
+      quiet: true,
+      storageNpmMeta,
+      storageNpmMetaLatest,
+    })
+
+    // First write fails transiently; second succeeds
+    const origSetItem = storageNpmMeta.setItem.bind(storageNpmMeta)
+    let releaseSlowWrite!: () => void
+    let setCalls = 0
+    storageNpmMeta.setItem = (async (key: string, value: NpmMeta) => {
+      setCalls++
+      if (setCalls === 1)
+        throw new Error('EACCES')
+      if (setCalls === 2) {
+        await new Promise<void>((resolve) => {
+          releaseSlowWrite = resolve
+        })
+      }
+      await origSetItem(key, value)
+    }) as typeof storageNpmMeta.setItem
+
+    getPackagesNpmMetaMock.mockImplementationOnce(async (_specs: string[], opts: { storageNpmMeta: typeof storageNpmMeta }) => {
+      await opts.storageNpmMeta.setItem('from-h1@1.0.0', { publishedAt: 2000 })
+      return new Map()
+    })
+    // First call triggers failing write (setCalls === 1); dirtyKeys must be restored
+    await handlers1.getPackagesNpmMeta(['from-h1@1.0.0'])
+    const afterFailedWrite = await storageNpmMeta.getItem('__cache-index__.json') as unknown as Record<string, NpmMeta>
+    expect(afterFailedWrite['from-h1@1.0.0']).toBeUndefined()
+
+    // Second call with NO new mutation still retries the failed write (setCalls === 2, slow)
+    // and a concurrent clean flush must wait for setCalls === 2 to complete before resolving
+    getPackagesNpmMetaMock.mockImplementation(async () => new Map())
+    const flushA = handlers1.getPackagesNpmMeta([])
+    await new Promise(resolve => setTimeout(resolve, 10))
+    let flushBResolved = false
+    const flushB = handlers1.getPackagesNpmMeta([]).then(() => {
+      flushBResolved = true
+    })
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(flushBResolved).toBe(false)
+
+    releaseSlowWrite()
+    await Promise.all([flushA, flushB])
+    expect(flushBResolved).toBe(true)
+
+    // Handler 2 (which never saw 'from-h1@1.0.0') adds 'from-h2@1.0.0' and flushes;
+    // read-merge-write must preserve 'from-h1@1.0.0'
+    getPackagesNpmMetaMock.mockImplementationOnce(async (_specs: string[], opts: { storageNpmMeta: typeof storageNpmMeta }) => {
+      await opts.storageNpmMeta.setItem('from-h2@1.0.0', { publishedAt: 3000 })
+      return new Map()
+    })
+    await handlers2.getPackagesNpmMeta(['from-h2@1.0.0'])
+
+    const finalIndex = await storageNpmMeta.getItem('__cache-index__.json') as unknown as Record<string, NpmMeta>
+    expect(finalIndex['existing@1.0.0']?.publishedAt).toBe(1000)
+    expect(finalIndex['from-h1@1.0.0']?.publishedAt).toBe(2000)
+    expect(finalIndex['from-h2@1.0.0']?.publishedAt).toBe(3000)
+  })
 })
