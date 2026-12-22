@@ -8,8 +8,8 @@ import { settings } from './settings'
 
 export const rawPayload = shallowRef<NodeModulesInspectorPayload | null>(null)
 export const rawReferencePayload = shallowRef<NodeModulesInspectorPayload | null>(null)
-export const rawNpmMeta = ref<Map<string, NpmMeta | null>>(new Map())
-export const rawNpmMetaLatest = ref<Map<string, NpmMetaLatest | null>>(new Map())
+export const rawNpmMeta = shallowRef<Map<string, NpmMeta | null>>(new Map())
+export const rawNpmMetaLatest = shallowRef<Map<string, NpmMetaLatest | null>>(new Map())
 export const rawPublintMessages = ref<Map<string, readonly PublintMessage[] | null>>(new Map())
 
 export async function fetchData(force = false, propagateError = false) {
@@ -29,20 +29,26 @@ export async function fetchData(force = false, propagateError = false) {
 
     const promises: Promise<void>[] = []
 
-    const npmMetaSpecs = [...data.packages.entries()]
-      .filter(x => !x[1].private && !x[1].workspace && !x[1].resolved.npmMeta?.publishedAt)
-      .map(x => x[0])
-
-    const npmMetaLatestNames = [...data.packages.entries()]
-      .filter(x => !x[1].private && !x[1].workspace && !isNpmMetaLatestValid(x[1].resolved.npmMetaLatest))
-      .map(x => x[1].name)
+    const npmMetaSpecs: string[] = []
+    const npmMetaLatestNameSet = new Set<string>()
+    for (const [spec, pkg] of data.packages.entries()) {
+      if (pkg.private || pkg.workspace)
+        continue
+      if (!pkg.resolved.npmMeta?.publishedAt)
+        npmMetaSpecs.push(spec)
+      if (!isNpmMetaLatestValid(pkg.resolved.npmMetaLatest))
+        npmMetaLatestNameSet.add(pkg.name)
+    }
+    const npmMetaLatestNames = Array.from(npmMetaLatestNameSet)
 
     if (backend.functions.getPackagesNpmMeta && npmMetaSpecs.length) {
       promises.push(backend.functions.getPackagesNpmMeta(npmMetaSpecs)
         .then((result) => {
-          if (result) {
+          if (result?.size) {
+            const next = new Map(rawNpmMeta.value)
             for (const [spec, meta] of result.entries())
-              rawNpmMeta.value.set(spec, Object.freeze(meta))
+              next.set(spec, Object.freeze(meta))
+            rawNpmMeta.value = next
           }
         }))
     }
@@ -50,9 +56,11 @@ export async function fetchData(force = false, propagateError = false) {
     if (backend.functions.getPackagesNpmMetaLatest && npmMetaLatestNames.length) {
       promises.push(backend.functions.getPackagesNpmMetaLatest(npmMetaLatestNames)
         .then((result) => {
-          if (result) {
+          if (result?.size) {
+            const next = new Map(rawNpmMetaLatest.value)
             for (const [spec, meta] of result.entries())
-              rawNpmMetaLatest.value.set(spec, Object.freeze(meta))
+              next.set(spec, Object.freeze(meta))
+            rawNpmMetaLatest.value = next
           }
         }))
     }

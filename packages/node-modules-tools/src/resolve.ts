@@ -1,11 +1,72 @@
 import type { AgentName } from 'package-manager-detector'
 import type { PackageJson } from 'pkg-types'
 import type { BaseOptions, PackageNode, PackageNodeRaw } from './types'
-import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { Buffer } from 'node:buffer'
+import { closeSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs'
 import { join } from 'pathe'
 import { resolvePackageJsonFields } from './resolve-json'
-import { getPackageInstallSize } from './size'
+import { getPackageInstallSizeSync } from './size'
+
+const MAX_LICENSE_BYTES = 8192
+
+const LICENSE_FILE_PATTERNS = [
+  /^licen[cs]e$/i,
+  /^licen[cs]e\.(?:md|txt)$/i,
+  /^copying(?:\.(?:md|txt))?$/i,
+]
+
+const LICENSE_PATTERNS: [RegExp, string][] = [
+  [/Apache License,? Version 2\.0/i, 'Apache-2.0'],
+  [/Mozilla Public License,? Version 2\.0/i, 'MPL-2.0'],
+  [/MIT No Attribution/i, 'MIT-0'],
+  [/Permission is hereby granted, free of charge, to any person obtaining a copy.{0,200}without restriction/i, 'MIT'],
+  [/Permission to use, copy, modify, and(?:\/or)? distribute this software for any purpose with or without fee is hereby granted,? provided that the above copyright notice/i, 'ISC'],
+  [/Permission to use, copy, modify, and(?:\/or)? distribute this software for any purpose with or without fee is hereby granted\./i, '0BSD'],
+  [/Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:.+to endorse or promote products derived from this software/i, 'BSD-3-Clause'],
+  [/Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:/i, 'BSD-2-Clause'],
+  [/GNU AFFERO GENERAL PUBLIC LICENSE,? Version 3/i, 'AGPL-3.0'],
+  [/GNU LESSER GENERAL PUBLIC LICENSE,? Version 3/i, 'LGPL-3.0'],
+  [/GNU LESSER GENERAL PUBLIC LICENSE,? Version 2\.1/i, 'LGPL-2.1'],
+  [/GNU GENERAL PUBLIC LICENSE,? Version 3/i, 'GPL-3.0'],
+  [/GNU GENERAL PUBLIC LICENSE,? Version 2/i, 'GPL-2.0'],
+  [/This is free and unencumbered software released into the public domain\./i, 'Unlicense'],
+  [/CC0 1\.0 Universal/i, 'CC0-1.0'],
+  [/Universal Permissive License \(UPL\),? Version 1\.0/i, 'UPL-1.0'],
+]
+
+function detectLicenseFromFile(dir: string): string | undefined {
+  try {
+    const entries = readdirSync(dir, { withFileTypes: true })
+    let licenseFile: string | undefined
+    for (const pattern of LICENSE_FILE_PATTERNS) {
+      licenseFile = entries.find(e => (e.isFile() || e.isSymbolicLink()) && pattern.test(e.name))?.name
+      if (licenseFile)
+        break
+    }
+    if (!licenseFile)
+      return undefined
+
+    const fd = openSync(join(dir, licenseFile), 'r')
+    let content: string
+    try {
+      const buffer = Buffer.alloc(MAX_LICENSE_BYTES)
+      const bytesRead = readSync(fd, buffer, 0, MAX_LICENSE_BYTES, 0)
+      content = buffer.toString('utf-8', 0, bytesRead)
+    }
+    finally {
+      closeSync(fd)
+    }
+
+    const normalized = content.replace(/\s+/g, ' ')
+    for (const [pattern, spdx] of LICENSE_PATTERNS) {
+      if (pattern.test(normalized))
+        return spdx
+    }
+  }
+  catch {
+    return undefined
+  }
+}
 
 function nameFromSpec(spec: string): string {
   const atIndex = spec.lastIndexOf('@')
@@ -22,49 +83,52 @@ function nameFromSpec(spec: string): string {
  * `depth` traversal.
  */
 function resolvePeerDependencies(pkg: PackageNodeRaw, packageJson: PackageJson): void {
-  const peerNames = Object.keys(packageJson.peerDependencies || {})
-  if (!peerNames.length)
+  const peerDeps = packageJson.peerDependencies
+  if (!peerDeps || pkg.dependencies.size === 0)
     return
 
-  const nameToSpec = new Map<string, string>()
-  for (const dep of pkg.dependencies)
-    nameToSpec.set(nameFromSpec(dep), dep)
-
-  for (const peerName of peerNames) {
-    const spec = nameToSpec.get(peerName)
-    if (!spec)
+  for (const dep of pkg.dependencies) {
+    if (!Object.hasOwn(peerDeps, nameFromSpec(dep)))
       continue
     pkg.peerDependencies ||= new Set()
-    pkg.peerDependencies.add(spec)
+    pkg.peerDependencies.add(dep)
   }
 }
 
-/**
- * Analyze a package node, and return a resolved package node.
- * This function mutates the input package node.
- *
- * - Set `module` to the resolved module type (cjs, esm, dual, faux, none).
- */
-export async function resolvePackage(
+export function resolvePackageSync(
   _packageManager: AgentName,
   pkg: PackageNodeRaw,
   _options: BaseOptions,
-): Promise<PackageNode> {
+): PackageNode {
   const _pkg = pkg as unknown as PackageNode
   if (_pkg.resolved)
     return _pkg
 
-  const path = join(pkg.filepath, 'package.json')
-  if (existsSync(path)) {
-    // In cases like optional dependencies, the package might not be installed.
-    const content = await readFile(path, 'utf-8')
+  let content: string | undefined
+  if (pkg.filepath) {
+    const path = join(pkg.filepath, 'package.json')
+    try {
+      // In cases like optional dependencies, the package might not be installed.
+      content = readFileSync(path, 'utf-8')
+    }
+    catch (err: any) {
+      if (err?.code !== 'ENOENT' && err?.code !== 'ENOTDIR' && err?.code !== 'ELOOP')
+        throw err
+    }
+  }
+
+  if (content !== undefined) {
     const json = JSON.parse(stripBomTag(content)) as PackageJson
 
     resolvePeerDependencies(pkg, json)
 
+    const resolved = resolvePackageJsonFields(json)
+    if (!resolved.license && pkg.filepath)
+      resolved.license = detectLicenseFromFile(pkg.filepath)
+
     _pkg.resolved = {
-      ...resolvePackageJsonFields(json),
-      installSize: await getPackageInstallSize(_pkg),
+      ...resolved,
+      installSize: getPackageInstallSizeSync(_pkg),
     }
   }
   else {
@@ -75,6 +139,20 @@ export async function resolvePackage(
     }
   }
   return _pkg
+}
+
+/**
+ * Analyze a package node, and return a resolved package node.
+ * This function mutates the input package node.
+ *
+ * - Set `module` to the resolved module type (cjs, esm, dual, faux, none).
+ */
+export async function resolvePackage(
+  packageManager: AgentName,
+  pkg: PackageNodeRaw,
+  options: BaseOptions,
+): Promise<PackageNode> {
+  return resolvePackageSync(packageManager, pkg, options)
 }
 
 // strip UTF-8 BOM
