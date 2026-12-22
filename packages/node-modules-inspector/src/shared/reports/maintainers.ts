@@ -1,6 +1,7 @@
 import type { PackageNode, PublintMessage } from 'node-modules-tools'
 import type { ParsedAuthor } from 'node-modules-tools/utils'
-import { getMajor, isGreaterThanRange, isStable, satisfies } from 'verkit'
+import type { SemVer, SemVerRange } from 'verkit'
+import { getMajor, isGreaterThanRange, isStable, satisfies, tryParse, tryParseRange } from 'verkit'
 import { compareSemver } from '../semver'
 
 export function authorKey(author: ParsedAuthor): string {
@@ -57,13 +58,68 @@ export interface MaintainerActionAuthorEntry {
 
 interface DepStats {
   highestVersion: string
+  highestSemver: SemVer | null
   highestPkg: PackageNode
   versions: string[]
   migrated: number
   behind: number
 }
 
+interface PendingUpgradeCandidate {
+  consumer: PackageNode
+  depName: string
+  depType: 'peer' | 'prod'
+  declaredRange: string
+  rawRange: string
+  entry: DepStats
+}
+
 const NON_SEMVER_PREFIXES = ['workspace:', 'link:', 'file:', 'npm:', 'git+', 'git:', 'http:', 'https:', 'github:']
+const SEMVER_CACHE_LIMIT = 4096
+
+// 0 = ignore (ahead or invalid), 1 = satisfies (migrated), 2 = gtr (behind)
+type RangeStatus = 0 | 1 | 2
+
+const parsedRangeCache = new Map<string, SemVerRange | null>()
+const pairStatusCache = new Map<string, RangeStatus>()
+
+function getParsedRange(range: string): SemVerRange | null {
+  const cached = parsedRangeCache.get(range)
+  if (cached !== undefined)
+    return cached
+  if (parsedRangeCache.size >= SEMVER_CACHE_LIMIT)
+    parsedRangeCache.clear()
+  const parsed = tryParseRange(range)
+  parsedRangeCache.set(range, parsed)
+  return parsed
+}
+
+function classifyRange(entry: DepStats, range: string): RangeStatus {
+  const key = `${entry.highestVersion}\0${range}`
+  const cached = pairStatusCache.get(key)
+  if (cached !== undefined)
+    return cached
+
+  let status: RangeStatus = 0
+  if (entry.highestSemver) {
+    const parsedRange = getParsedRange(range)
+    if (parsedRange) {
+      try {
+        if (satisfies(entry.highestSemver, parsedRange))
+          status = 1
+        else if (isGreaterThanRange(entry.highestSemver, parsedRange))
+          status = 2
+      }
+      catch {
+        status = 0
+      }
+    }
+  }
+  if (pairStatusCache.size >= SEMVER_CACHE_LIMIT)
+    pairStatusCache.clear()
+  pairStatusCache.set(key, status)
+  return status
+}
 
 function resolveCatalogRange(
   range: string,
@@ -84,24 +140,6 @@ function isPlainSemverRange(range: string | undefined): range is string {
   return !NON_SEMVER_PREFIXES.some(p => range.startsWith(p))
 }
 
-function safeSatisfies(version: string, range: string) {
-  try {
-    return satisfies(version, range)
-  }
-  catch {
-    return null
-  }
-}
-
-function safeGtr(version: string, range: string) {
-  try {
-    return isGreaterThanRange(version, range)
-  }
-  catch {
-    return null
-  }
-}
-
 function getPublintMessagesFor(
   pkg: PackageNode,
   fallback?: (pkg: PackageNode) => PublintMessage[] | null,
@@ -120,26 +158,35 @@ export interface MaintainerActionsInput {
 
 export function computeMaintainerActions(input: MaintainerActionsInput): MaintainerActionItem[] {
   const { catalogs, publintFallback, versions } = input
-  const packages = Array.from(input.packages)
+  const packages = Array.isArray(input.packages) ? input.packages : Array.from(input.packages)
   const stats = new Map<string, DepStats | null>()
 
   function getStats(depName: string): DepStats | null {
-    if (stats.has(depName))
-      return stats.get(depName)!
+    const cached = stats.get(depName)
+    if (cached !== undefined)
+      return cached
     const installed = versions.get(depName)
     if (!installed?.length) {
       stats.set(depName, null)
       return null
     }
-    const sortedAll = installed.slice().sort((a, b) => compareSemver(a.version, b.version))
-    const stable = sortedAll.filter(p => isStable(p.version))
-    if (!stable.length) {
+    const sortedAll = installed.length === 1
+      ? installed
+      : installed.slice().sort((a, b) => compareSemver(a.version, b.version))
+    let highestPkg: PackageNode | undefined
+    for (let i = sortedAll.length - 1; i >= 0; i--) {
+      if (isStable(sortedAll[i]!.version)) {
+        highestPkg = sortedAll[i]
+        break
+      }
+    }
+    if (!highestPkg) {
       stats.set(depName, null)
       return null
     }
-    const highestPkg = stable.at(-1)!
     const entry: DepStats = {
       highestVersion: highestPkg.version,
+      highestSemver: tryParse(highestPkg.version),
       highestPkg,
       versions: sortedAll.map(p => p.version),
       migrated: 0,
@@ -149,78 +196,79 @@ export function computeMaintainerActions(input: MaintainerActionsInput): Maintai
     return entry
   }
 
-  for (const consumer of packages) {
-    const pj = consumer.resolved.packageJson
-    const blocks = [pj.peerDependencies, pj.dependencies]
-    for (const block of blocks) {
-      if (!block)
+  const candidates: PendingUpgradeCandidate[] = []
+
+  function processBlock(
+    consumer: PackageNode,
+    block: Record<string, string> | undefined,
+    depType: 'peer' | 'prod',
+  ) {
+    if (!block)
+      return
+    const consumerRepo = consumer.resolved.repository?.url
+    for (const depName in block) {
+      if (!Object.hasOwn(block, depName))
         continue
-      for (const [depName, rawRange] of Object.entries(block)) {
-        const range = resolveCatalogRange(rawRange, depName, catalogs)
-        if (!isPlainSemverRange(range))
-          continue
-        const entry = getStats(depName)
-        if (!entry)
-          continue
-        if (safeSatisfies(entry.highestVersion, range)) {
-          entry.migrated++
-        }
-        else if (safeGtr(entry.highestVersion, range)) {
-          entry.behind++
-        }
-        // else: declared range is ahead of highest stable — ignore (not part of this cohort)
+      const rawRange = block[depName]!
+      const declaredRange = resolveCatalogRange(rawRange, depName, catalogs)
+      if (!isPlainSemverRange(declaredRange))
+        continue
+      const entry = getStats(depName)
+      if (!entry)
+        continue
+      const status = classifyRange(entry, declaredRange)
+      if (status === 1) {
+        entry.migrated++
       }
-    }
-  }
-
-  const items: MaintainerActionItem[] = []
-
-  for (const consumer of packages) {
-    const pj = consumer.resolved.packageJson
-    const blocks: Array<[Record<string, string> | undefined, 'peer' | 'prod']> = [
-      [pj.peerDependencies, 'peer'],
-      [pj.dependencies, 'prod'],
-    ]
-    for (const [block, depType] of blocks) {
-      if (!block)
-        continue
-      for (const [depName, rawRange] of Object.entries(block)) {
-        const declaredRange = resolveCatalogRange(rawRange, depName, catalogs)
-        if (!isPlainSemverRange(declaredRange))
-          continue
-        const entry = stats.get(depName)
-        if (!entry)
-          continue
-        if (safeGtr(entry.highestVersion, declaredRange) !== true)
-          continue
+      else if (status === 2) {
+        entry.behind++
         // Skip when consumer and dep share the same repository (monorepo siblings).
-        const consumerRepo = consumer.resolved.repository?.url
         const depRepo = entry.highestPkg.resolved.repository?.url
         if (consumerRepo && depRepo && consumerRepo === depRepo)
           continue
-        const total = entry.migrated + entry.behind
-        const catalogName = rawRange.startsWith('catalog:')
-          ? (rawRange.slice('catalog:'.length) || 'default')
-          : undefined
-        items.push({
-          kind: 'dep-upgrade',
+        candidates.push({
           consumer,
           depName,
           depType,
           declaredRange,
-          rawRange: rawRange === declaredRange ? undefined : rawRange,
-          catalogName,
-          installedHighestVersion: entry.highestVersion,
-          installedHighest: entry.highestPkg,
-          installedVersions: entry.versions,
-          migratedCount: entry.migrated,
-          totalCount: total,
-          migrationRatio: total ? entry.migrated / total : 0,
-          depth: consumer.depth,
-          key: `${consumer.spec}::${depType}::${depName}`,
+          rawRange,
+          entry,
         })
       }
     }
+  }
+
+  for (const consumer of packages) {
+    const pj = consumer.resolved.packageJson
+    processBlock(consumer, pj.peerDependencies, 'peer')
+    processBlock(consumer, pj.dependencies, 'prod')
+  }
+
+  const items: MaintainerActionItem[] = []
+
+  for (const c of candidates) {
+    const { entry, rawRange, declaredRange, consumer, depName, depType } = c
+    const total = entry.migrated + entry.behind
+    const catalogName = rawRange.startsWith('catalog:')
+      ? (rawRange.slice('catalog:'.length) || 'default')
+      : undefined
+    items.push({
+      kind: 'dep-upgrade',
+      consumer,
+      depName,
+      depType,
+      declaredRange,
+      rawRange: rawRange === declaredRange ? undefined : rawRange,
+      catalogName,
+      installedHighestVersion: entry.highestVersion,
+      installedHighest: entry.highestPkg,
+      installedVersions: entry.versions,
+      migratedCount: entry.migrated,
+      totalCount: total,
+      migrationRatio: total ? entry.migrated / total : 0,
+      depth: consumer.depth,
+      key: `${consumer.spec}::${depType}::${depName}`,
+    })
   }
 
   for (const consumer of packages) {
