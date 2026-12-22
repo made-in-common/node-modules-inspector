@@ -21,6 +21,10 @@ interface ResolvedVulnerability {
   level: AuditLevelString
 }
 
+interface CachedNpmMeta extends NpmMeta {
+  vulnerabilityCheckedAt?: number
+}
+
 const AuditLevel: Record<AuditLevelString, number> = {
   low: 1,
   moderate: 2,
@@ -28,149 +32,192 @@ const AuditLevel: Record<AuditLevelString, number> = {
   critical: 4,
 }
 
+const UNKNOWN_VULNERABILITY = Symbol('unknown-vulnerability')
+type VulnerabilityCheckResult = ResolvedVulnerability | null | typeof UNKNOWN_VULNERABILITY
+
+const HOUR = 1000 * 60 * 60
+export const VULNERABILITY_CACHE_TTL = 24 * HOUR
+
 const registry = 'https://registry.npmjs.org'
 
-async function getVulnerabilitiesBatch(dependencies: string[]): Promise<(ResolvedVulnerability | null)[]> {
-  const payload: Record<string, Set<string>> = {}
-  const dependencyInfo = [] as { name: string, version: string }[]
+async function getVulnerabilitiesBatch(dependencies: string[]): Promise<VulnerabilityCheckResult[]> {
+  const payload = new Map<string, Set<string>>()
+  const dependencyInfo: ({ name: string, version: string } | null)[] = []
+
   for (const dependency of dependencies) {
-    const depVersionIndex = dependency.indexOf('@', 1)
-    const depName = dependency.slice(0, depVersionIndex).replace(/\//g, '__')
-    const depVersion = dependency.slice(depVersionIndex + 1)
-    dependencyInfo.push({ name: depName, version: depVersion })
-    if (payload[depName]) {
-      payload[depName].add(depVersion)
-    }
-    else {
-      payload[depName] = new Set([depVersion])
-    }
-  }
-  const body = {} as Record<string, string[]>
-  for (const depName in payload) {
-    if (!payload[depName]) {
+    const versionIndex = dependency.indexOf('@', 1)
+    const name = versionIndex > 0 ? dependency.slice(0, versionIndex) : ''
+    const version = versionIndex > 0 ? dependency.slice(versionIndex + 1) : ''
+    if (!name || !version) {
+      dependencyInfo.push(null)
       continue
     }
-    body[depName] = Array.from(payload[depName])
+    dependencyInfo.push({ name, version })
+    let versions = payload.get(name)
+    if (!versions) {
+      versions = new Set()
+      payload.set(name, versions)
+    }
+    versions.add(version)
   }
+
+  if (!payload.size)
+    return dependencies.map(() => null)
+
+  const body: Record<string, string[]> = {}
+  for (const [depName, versions] of payload)
+    body[depName] = Array.from(versions)
+
   const result = await fetch(`${registry}/-/npm/v1/security/advisories/bulk`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    mode: 'no-cors',
     body: JSON.stringify(body),
   })
   if (!result.ok) {
     throw new Error(`Failed to fetch vulnerabilities: ${result.status} ${result.statusText}`)
   }
+
   const report = (await result.json()) as Record<string, AuditReport[]>
-  return dependencyInfo.map(({ name, version }) => {
-    let highestVulnerability: ResolvedVulnerability | null = null
-    if (!report[name]) {
+  return dependencyInfo.map((info) => {
+    if (!info)
       return null
-    }
-    report[name].forEach((vulnerability) => {
-      const isVulnerable = satisfies(version, vulnerability.vulnerable_versions)
+    const advisories = report[info.name]
+    if (!advisories?.length)
+      return null
+
+    let highestVulnerability: ResolvedVulnerability | null = null
+    for (const vulnerability of advisories) {
+      if (typeof vulnerability?.vulnerable_versions !== 'string')
+        return UNKNOWN_VULNERABILITY
+      let isVulnerable = false
+      try {
+        isVulnerable = satisfies(info.version, vulnerability.vulnerable_versions)
+      }
+      catch {
+        return UNKNOWN_VULNERABILITY
+      }
       const level = AuditLevel[vulnerability.severity]
-      if (isVulnerable && (!highestVulnerability || level > AuditLevel[highestVulnerability.level])) {
+      if (isVulnerable && level && (!highestVulnerability || level > AuditLevel[highestVulnerability.level])) {
         highestVulnerability = {
-          name,
-          version,
+          name: info.name,
+          version: info.version,
           title: vulnerability.title,
           url: vulnerability.url,
           level: vulnerability.severity,
         }
       }
-    })
+    }
     return highestVulnerability
   })
 }
 
 async function fetchBatch(
   specs: string[],
-  onResult: (result: ResolvedVulnerability) => void,
+  onResult: (spec: string, result: VulnerabilityCheckResult) => void | Promise<void>,
 ) {
+  const failedSpecs = new Set<string>()
+  if (!specs.length)
+    return { failed: failedSpecs }
+
   const promises: Promise<void>[] = []
-  const missingSpecs = new Set<string>()
   const BATCH_SIZE = 100
-  const limit = pLimit(100)
+  const limit = pLimit(10)
 
   for (let i = 0; i < specs.length; i += BATCH_SIZE) {
     const queue = specs.slice(i, i + BATCH_SIZE)
     promises.push(limit(async () => {
+      let results: VulnerabilityCheckResult[]
       try {
-        const result = await getVulnerabilitiesBatch(queue)
-        Object.entries(result).forEach(([_, r], idx) => {
-          if (r !== null) {
-            onResult(r)
-          }
-          else {
-            missingSpecs.add(queue[idx]!)
-          }
-        })
+        results = await getVulnerabilitiesBatch(queue)
       }
       catch {
         for (const spec of queue)
-          missingSpecs.add(spec)
+          failedSpecs.add(spec)
+        return
       }
+      await Promise.allSettled(queue.map((spec, idx) => onResult(spec, results[idx] ?? null)))
     }))
   }
 
   await Promise.all(promises)
 
-  // If batch failed, try to get publish date one by one
-  if (missingSpecs.size) {
+  // Retry only specs whose batch request actually failed
+  if (failedSpecs.size) {
     await Promise.all(
-      Array.from(missingSpecs).map(spec => limit(async () => {
+      Array.from(failedSpecs).map(spec => limit(async () => {
+        let results: VulnerabilityCheckResult[]
         try {
-          const result = await getVulnerabilitiesBatch([spec])
-          if (result[0] !== null && result[0] !== undefined) {
-            onResult(result[0])
-          }
-          if ('publishedAt' in result && result.publishedAt) {
-            missingSpecs.delete(spec)
-          }
+          results = await getVulnerabilitiesBatch([spec])
         }
         catch {
-
+          // Keep in failedSpecs
+          return
         }
+        failedSpecs.delete(spec)
+        await Promise.allSettled([onResult(spec, results[0] ?? null)])
       })),
     )
   }
 
   return {
-    missing: missingSpecs,
+    failed: failedSpecs,
   }
 }
 
 export async function addPackagesNpmVulnerabilityMeta(
   packages: string[],
   options: ListPackagesNpmMetaOptions,
+  existingMap?: Map<string, NpmMeta>,
 ) {
   const { storageNpmMeta: storage } = options
+  if (!packages.length)
+    return
 
-  const map = new Map<string, any>()
-  const unknown = packages
-  const {
-    missing,
-  } = await fetchBatch(unknown, async (r) => {
-    const spec = `${r.name}@${r.version}`
-    const oldMeta = await storage.getItem(spec)
-    if (oldMeta) {
-      const meta: NpmMeta = {
-        ...oldMeta,
-        vulnerability: {
-          title: r.title,
-          url: r.url,
-          level: r.level,
-        },
-      }
-      map.set(spec, meta)
-      await storage.setItem(spec, meta)
+  const now = Date.now()
+  const uniqueSpecs = Array.from(new Set(packages))
+  const metaBySpec = new Map<string, CachedNpmMeta>()
+  const toCheck: string[] = []
+
+  await Promise.all(uniqueSpecs.map(async (spec) => {
+    const existing = (existingMap?.get(spec) ?? await storage.getItem(spec)) as CachedNpmMeta | null
+    if (!existing)
+      return
+    metaBySpec.set(spec, existing)
+    if (!existing.vulnerabilityCheckedAt || now - existing.vulnerabilityCheckedAt >= VULNERABILITY_CACHE_TTL) {
+      toCheck.push(spec)
     }
+  }))
+
+  if (!toCheck.length)
+    return
+
+  const { failed } = await fetchBatch(toCheck, async (spec, r) => {
+    if (r === UNKNOWN_VULNERABILITY)
+      return
+    const oldMeta = metaBySpec.get(spec)
+    if (!oldMeta)
+      return
+    const meta: CachedNpmMeta = {
+      ...oldMeta,
+      vulnerabilityCheckedAt: Date.now(),
+    }
+    if (r) {
+      meta.vulnerability = {
+        title: r.title,
+        url: r.url,
+        level: r.level,
+      }
+    }
+    else {
+      delete meta.vulnerability
+    }
+    existingMap?.set(spec, meta)
+    await storage.setItem(spec, meta)
   })
 
-  if (missing.size) {
-    console.warn('Failed to get npm meta for:', [...missing])
+  if (failed.size) {
+    console.warn('Failed to get npm vulnerability meta for:', [...failed])
   }
 }

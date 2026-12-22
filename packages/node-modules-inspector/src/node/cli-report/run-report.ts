@@ -49,11 +49,25 @@ function buildVersionsMap(packages: Iterable<PackageNode>): Map<string, PackageN
 }
 
 export async function runReport(options: RunReportOptions): Promise<void> {
+  if (options.type !== 'duplicates' && options.type !== 'sizes' && options.type !== 'maintainers') {
+    console.error(c.red`✖ Unknown report type "${options.type}". Expected one of: maintainers, duplicates, sizes.`)
+    process.exit(1)
+  }
+
+  const isMaintainers = options.type === 'maintainers'
+  const needsNpmMeta = isMaintainers && (options.json || options.sort === 'latest')
+  const needsNpmMetaLatest = isMaintainers && !!options.latestOnly
+  const needsPublint = isMaintainers && options.includePublint !== false
+  const mode = (needsNpmMeta || needsNpmMetaLatest || needsPublint) ? 'build' : 'dev'
+
   const handlers = createInspectorRpcHandlers({
     cwd: options.root,
     depth: options.depth,
     configFile: options.config,
-    mode: 'build',
+    mode,
+    fetchNpmMeta: needsNpmMeta,
+    fetchNpmMetaLatest: needsNpmMetaLatest,
+    publint: needsPublint,
     quiet: true,
     storageNpmMeta,
     storageNpmMetaLatest,
@@ -87,29 +101,23 @@ export async function runReport(options: RunReportOptions): Promise<void> {
     return
   }
 
-  if (options.type === 'maintainers') {
-    const packages = Array.from(payload.packages.values())
-    const versions = buildVersionsMap(packages)
-    const items = computeMaintainerActions({
-      packages,
-      versions,
-      catalogs: payload.catalogs,
-    })
-    const groups = groupMaintainerActions(items, {
-      sort: options.sort,
-      authorFilter: options.authors?.length ? options.authors : undefined,
-      includePublint: options.includePublint,
-      latestOnly: options.latestOnly,
-      latestVersionOf: pkg => pkg.resolved.npmMetaLatest?.version,
-    })
-    const limited = options.limit && options.limit > 0 ? groups.slice(0, options.limit) : groups
-    const dto = limited.map(toMaintainersGroupDto)
-    write(options.json ? toJson(dto) : formatMaintainers(dto))
-    return
-  }
-
-  console.error(c.red`✖ Unknown report type "${options.type}". Expected one of: maintainers, duplicates, sizes.`)
-  process.exit(1)
+  const packages = Array.from(payload.packages.values())
+  const versions = buildVersionsMap(packages)
+  const items = computeMaintainerActions({
+    packages,
+    versions,
+    catalogs: payload.catalogs,
+  })
+  const groups = groupMaintainerActions(items, {
+    sort: options.sort,
+    authorFilter: options.authors?.length ? options.authors : undefined,
+    includePublint: options.includePublint,
+    latestOnly: options.latestOnly,
+    latestVersionOf: pkg => pkg.resolved.npmMetaLatest?.version,
+  })
+  const limited = options.limit && options.limit > 0 ? groups.slice(0, options.limit) : groups
+  const dto = limited.map(toMaintainersGroupDto)
+  write(options.json ? toJson(dto) : formatMaintainers(dto))
 }
 
 function toJson(data: unknown): string {
