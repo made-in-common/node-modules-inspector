@@ -1,11 +1,10 @@
 import type { AgentName } from 'package-manager-detector'
 import type { PackageJson } from 'pkg-types'
 import type { BaseOptions, PackageNode, PackageNodeRaw } from './types'
-import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import { join } from 'pathe'
 import { resolvePackageJsonFields } from './resolve-json'
-import { getPackageInstallSize } from './size'
+import { getPackageInstallSizeSync } from './size'
 
 function nameFromSpec(spec: string): string {
   const atIndex = spec.lastIndexOf('@')
@@ -22,49 +21,48 @@ function nameFromSpec(spec: string): string {
  * `depth` traversal.
  */
 function resolvePeerDependencies(pkg: PackageNodeRaw, packageJson: PackageJson): void {
-  const peerNames = Object.keys(packageJson.peerDependencies || {})
-  if (!peerNames.length)
+  const peerDeps = packageJson.peerDependencies
+  if (!peerDeps || pkg.dependencies.size === 0)
     return
 
-  const nameToSpec = new Map<string, string>()
-  for (const dep of pkg.dependencies)
-    nameToSpec.set(nameFromSpec(dep), dep)
-
-  for (const peerName of peerNames) {
-    const spec = nameToSpec.get(peerName)
-    if (!spec)
+  for (const dep of pkg.dependencies) {
+    if (!Object.hasOwn(peerDeps, nameFromSpec(dep)))
       continue
     pkg.peerDependencies ||= new Set()
-    pkg.peerDependencies.add(spec)
+    pkg.peerDependencies.add(dep)
   }
 }
 
-/**
- * Analyze a package node, and return a resolved package node.
- * This function mutates the input package node.
- *
- * - Set `module` to the resolved module type (cjs, esm, dual, faux, none).
- */
-export async function resolvePackage(
+export function resolvePackageSync(
   _packageManager: AgentName,
   pkg: PackageNodeRaw,
   _options: BaseOptions,
-): Promise<PackageNode> {
+): PackageNode {
   const _pkg = pkg as unknown as PackageNode
   if (_pkg.resolved)
     return _pkg
 
-  const path = join(pkg.filepath, 'package.json')
-  if (existsSync(path)) {
-    // In cases like optional dependencies, the package might not be installed.
-    const content = await readFile(path, 'utf-8')
+  let content: string | undefined
+  if (pkg.filepath) {
+    const path = join(pkg.filepath, 'package.json')
+    try {
+      // In cases like optional dependencies, the package might not be installed.
+      content = readFileSync(path, 'utf-8')
+    }
+    catch (err: any) {
+      if (err?.code !== 'ENOENT' && err?.code !== 'ENOTDIR' && err?.code !== 'ELOOP')
+        throw err
+    }
+  }
+
+  if (content !== undefined) {
     const json = JSON.parse(stripBomTag(content)) as PackageJson
 
     resolvePeerDependencies(pkg, json)
 
     _pkg.resolved = {
       ...resolvePackageJsonFields(json),
-      installSize: await getPackageInstallSize(_pkg),
+      installSize: getPackageInstallSizeSync(_pkg),
     }
   }
   else {
@@ -75,6 +73,20 @@ export async function resolvePackage(
     }
   }
   return _pkg
+}
+
+/**
+ * Analyze a package node, and return a resolved package node.
+ * This function mutates the input package node.
+ *
+ * - Set `module` to the resolved module type (cjs, esm, dual, faux, none).
+ */
+export async function resolvePackage(
+  packageManager: AgentName,
+  pkg: PackageNodeRaw,
+  options: BaseOptions,
+): Promise<PackageNode> {
+  return resolvePackageSync(packageManager, pkg, options)
 }
 
 // strip UTF-8 BOM
