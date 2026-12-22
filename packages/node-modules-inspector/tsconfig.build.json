@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node", "vite/client"],
+    "strict": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "src/node/**/*.ts",
+    "src/shared/**/*.ts",
+    "src/dirs.ts"
+  ],
+  "exclude": [
+    "src/**/*.test.ts"
+  ]
+}
