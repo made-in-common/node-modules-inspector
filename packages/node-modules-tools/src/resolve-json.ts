@@ -3,6 +3,7 @@ import type { PackageNode } from './types'
 import { objectPick } from '@antfu/utils'
 import { analyzePackageModuleType } from './analyze-esm'
 import { normalizePkgAuthors, normalizePkgFundings, normalizePkgLicense, normalizePkgRepository, normalizePkgSideEffects } from './utils/package-json'
+
 // @keep-unique
 // @keep-sorted
 export const PACKAGE_JSON_KEYS = [

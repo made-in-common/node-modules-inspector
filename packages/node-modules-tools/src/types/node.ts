@@ -90,12 +90,12 @@ export interface PackageNode extends PackageNodeBase {
     license?: ParsedLicense
     /** Parsed funding entries with avatars when known */
     fundings?: ParsedFunding[]
-    /***
-     * Whether the package has side effects.
-     * - `true` (default): the package has side effects (cannot be tree-shaken)
-     * - `false`: the package has no side effects (safe to tree-shake)
-     * - `string[]`: specific file paths that have side effects
-     * - `undefined`: not declared in package.json
+    /**
+     * Normalized `sideEffects` field from package.json.
+     * - `false`: no side effects (including `sideEffects: []`; safe to tree-shake)
+     * - `string[]`: non-empty list of file globs that have side effects (other files are tree-shakeable)
+     * - `true`: explicitly declared to have side effects
+     * - `undefined`: not declared in package.json (bundlers assume side effects by default)
      */
     sideEffects?: boolean | string[]
   }

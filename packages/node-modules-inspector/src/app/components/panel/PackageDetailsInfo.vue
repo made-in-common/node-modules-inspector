@@ -60,7 +60,6 @@ function showDuplicatedGraph(pkgs: PackageNode[]) {
     >
       <template #after>
         <DisplaySupplyChainBadge :pkg class="ml-1" />
-        <DisplaySideEffectsBadge :pkg class="ml-1" />
       </template>
     </DisplayPackageName>
 
@@ -87,6 +86,7 @@ function showDuplicatedGraph(pkgs: PackageNode[]) {
         Orphaned
       </div>
       <DisplaySourceTypeBadge :pkg mode="both" />
+      <DisplaySideEffectsBadge :pkg :badge="true" :force="true" />
       <VMenu v-if="duplicated" font-mono>
         <div pl2 pr1 rounded bg-rose:10 text-rose text-sm flex="~ items-center gap-1">
           {{ duplicated.length }} versions

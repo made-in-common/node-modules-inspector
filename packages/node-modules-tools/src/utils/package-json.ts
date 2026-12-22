@@ -240,18 +240,28 @@ export interface ParsedRepository {
 
 /**
  * Normalize the `sideEffects` field from package.json.
- * Can be a boolean or an array of file paths.
- * Returns `undefined` if not declared.
+ * - `false` or empty array `[]` -> `false` (side-effect-free)
+ * - `true` -> `true`
+ * - non-empty array of file globs -> trimmed, deduplicated `string[]`
+ * - omitted or invalid -> `undefined`
  */
-
 export function normalizePkgSideEffects(json: PackageJson): boolean | string[] | undefined {
   const raw = (json as Record<string, unknown>).sideEffects
-  if (raw === undefined)
-    return undefined
   if (typeof raw === 'boolean')
     return raw
-  if (Array.isArray(raw))
-    return raw.filter((item): item is string => typeof item === 'string')
+  if (Array.isArray(raw)) {
+    if (raw.length === 0)
+      return false
+    const seen = new Set<string>()
+    for (const item of raw) {
+      if (typeof item !== 'string')
+        continue
+      const trimmed = item.trim()
+      if (trimmed)
+        seen.add(trimmed)
+    }
+    return seen.size > 0 ? [...seen] : undefined
+  }
   return undefined
 }
 

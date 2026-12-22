@@ -12,7 +12,7 @@ export const SETTINGS_DEFAULT: SettingsOptions = {
   showInstallSizeBadge: true,
   showPublishTimeBadge: false,
   showSupplyChainBadge: 'present',
-  showSideEffectsBadge: false,
+  showSideEffectsBadge: 'none',
   showFileComposition: false,
   showDependencySourceBadge: 'dev',
   showPublintMessages: false,

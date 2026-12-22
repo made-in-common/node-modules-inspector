@@ -81,7 +81,7 @@ export interface SettingsOptions {
   showInstallSizeBadge: boolean
   showPublishTimeBadge: boolean
   showSupplyChainBadge: 'present' | 'absent' | 'none'
-  showSideEffectsBadge: boolean
+  showSideEffectsBadge: 'none' | 'free' | 'present' | 'all'
   showFileComposition: boolean
   showDependencySourceBadge: 'none' | 'dev' | 'prod' | 'both'
   treatFauxAsESM: boolean

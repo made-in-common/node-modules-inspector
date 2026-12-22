@@ -8,7 +8,6 @@ import DisplayDateBadge from '../display/DateBadge.vue'
 import DisplayFileSizeBadge from '../display/FileSizeBadge.vue'
 import DisplayModuleType from '../display/ModuleType'
 import DisplayPackageSpec from '../display/PackageSpec.vue'
-import DisplaySideEffectsBadge from '../display/SideEffectsBadge.vue'
 import DisplaySourceTypeBadge from '../display/SourceTypeBadge.vue'
 import UiPackageBorder from '../ui/PackageBorder.vue'
 
@@ -26,7 +25,7 @@ defineProps<{
     @click="selectedNode = pkg === selectedNode ? undefined : pkg"
   >
     <div flex="~ gap-2 items-center" text-left>
-      <DisplayPackageSpec :pkg :show-supply-chain="true" />
+      <DisplayPackageSpec :pkg :show-supply-chain="true" :show-side-effects="true" />
     </div>
     <div flex="~ wrap gap-2 items-center" text-sm>
       <DisplayModuleType :pkg />
@@ -55,8 +54,6 @@ defineProps<{
       />
 
       <DisplaySourceTypeBadge :pkg />
-
-      <DisplaySideEffectsBadge :pkg />
 
       <!--
       <span op-mute>·</span>
