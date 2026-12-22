@@ -48,24 +48,35 @@ async function mockRegistry(page: Page): Promise<void> {
     }
 
     const segments = url.pathname.replace(/^\//, '').split('/').map(decodeURIComponent)
-    const name = segments[0]!.startsWith('@') && segments.length > 1 ? `${segments[0]}/${segments[1]}` : segments[0]!
-    const rest = segments.slice(name.includes('/') ? 2 : 1)
+    const name = segments[0]!.startsWith('@') && segments.length > 1
+      ? `${segments[0]}/${segments[1]}`
+      : segments[0]!
+    const rest = segments.slice(name.includes('/')
+      ? 2
+      : 1)
     const fixture = FIXTURES[name]
     if (!fixture)
       return route.fulfill({ status: 404, headers: JSON_HEADERS, body: '{"error":"not found"}' })
 
     if (rest.length === 0) {
       // Abbreviated packument
-      const versions = Object.fromEntries(Object.entries(fixture.versions).map(([version, v]) => [version, {
-        name,
+      const versions = Object.fromEntries(Object.entries(fixture.versions).map(([version, v]) => [
         version,
-        dependencies: v.dependencies,
-        dist: { unpackedSize: v.unpackedSize },
-      }]))
+        {
+          name,
+          version,
+          dependencies: v.dependencies,
+          dist: { unpackedSize: v.unpackedSize },
+        },
+      ]))
       const latest = Object.keys(fixture.versions).at(-1)!
       return route.fulfill({
         headers: JSON_HEADERS,
-        body: JSON.stringify({ 'name': name, 'dist-tags': { latest }, versions }),
+        body: JSON.stringify({
+          'name': name,
+          'dist-tags': { latest },
+          versions,
+        }),
       })
     }
 
@@ -75,7 +86,12 @@ async function mockRegistry(page: Page): Promise<void> {
       return route.fulfill({ status: 404, headers: JSON_HEADERS, body: '{"error":"not found"}' })
     return route.fulfill({
       headers: JSON_HEADERS,
-      body: JSON.stringify({ name, version: rest[0], dependencies: v.dependencies, ...v.manifest }),
+      body: JSON.stringify({
+        name,
+        version: rest[0],
+        dependencies: v.dependencies,
+        ...v.manifest,
+      }),
     })
   })
 

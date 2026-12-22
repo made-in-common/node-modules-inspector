@@ -30,7 +30,9 @@ const fundingGroup = computed(() => {
       map.set(funding.entry, group)
     }
   }
-  return [...map.values()]
+  return [
+    ...map.values(),
+  ]
     .sort((a, b) => a.packages.length - b.packages.length || a.info.name.localeCompare(b.info.name))
 })
 

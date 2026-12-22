@@ -18,6 +18,8 @@ export function formatDuplicates(entries: DuplicatesEntry[]): string {
     { header: 'Versions' },
   ], rows)
 
-  const summary = c.dim(`\n${entries.length} package${entries.length === 1 ? '' : 's'} with multiple versions\n`)
+  const summary = c.dim(`\n${entries.length} package${entries.length === 1
+    ? ''
+    : 's'} with multiple versions\n`)
   return `${table}\n${summary}`
 }

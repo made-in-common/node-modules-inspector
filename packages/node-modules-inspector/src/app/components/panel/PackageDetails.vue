@@ -30,7 +30,9 @@ const location = window.location
 
 const isExcluded = computed(() => payloads.excluded.has(props.pkg))
 
-const cluster = computed(() => [...payloads.available.flatClusters(props.pkg)].filter(i => !i.startsWith('dep:')))
+const cluster = computed(() => [
+  ...payloads.available.flatClusters(props.pkg),
+].filter(i => !i.startsWith('dep:')))
 
 const selectionMode = computed<'focus' | 'why' | 'exclude' | 'none'>({
   get() {

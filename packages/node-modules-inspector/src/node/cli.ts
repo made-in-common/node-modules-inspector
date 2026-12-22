@@ -14,7 +14,9 @@ const cli = cac('node-modules-inspector')
 
 cli
   .command('build', 'Build inspector with current config file for static hosting')
-  .option('--root <root>', 'Root directory', { default: process.cwd() })
+  .option('--root <root>', 'Root directory', {
+    default: process.cwd(),
+  })
   .option('--config <config>', 'Config file')
   .option('--depth <depth>', 'Max depth to list dependencies', { default: 8 })
   .option('--base <baseURL>', 'Base URL for deployment', { default: '/' })
@@ -45,7 +47,12 @@ cli
     await createBuild(devframe, { outDir })
 
     if (baseURL !== '/') {
-      const htmlFiles = await glob('**/*.html', { cwd: outDir, onlyFiles: true, dot: true, expandDirectories: false })
+      const htmlFiles = await glob('**/*.html', {
+        cwd: outDir,
+        onlyFiles: true,
+        dot: true,
+        expandDirectories: false,
+      })
       for (const file of htmlFiles) {
         const filePath = resolve(outDir, file)
         const content = await fs.readFile(filePath, 'utf-8')
@@ -68,7 +75,9 @@ cli
 
 cli
   .command('', 'Start dev inspector')
-  .option('--root <root>', 'Root directory', { default: process.cwd() })
+  .option('--root <root>', 'Root directory', {
+    default: process.cwd(),
+  })
   .option('--config <config>', 'Config file')
   .option('--depth <depth>', 'Max depth to list dependencies', { default: 8 })
   .option('--host <host>', 'Host', { default: process.env.HOST || '127.0.0.1' })
@@ -82,7 +91,9 @@ cli
       host,
       defaultPort: Number(options.port),
     })
-    const url = `http://${host === '127.0.0.1' ? 'localhost' : host}:${port}`
+    const url = `http://${host === '127.0.0.1'
+      ? 'localhost'
+      : host}:${port}`
 
     console.log(c.green`${MARK_NODE} Starting Node Modules Inspector at`, c.green(url), '\n')
 
@@ -107,7 +118,9 @@ cli
 
 cli
   .command('check', 'Run analysis and config hook without starting the server (for CI/CD)')
-  .option('--root <dir>', 'Root directory', { default: process.cwd() })
+  .option('--root <dir>', 'Root directory', {
+    default: process.cwd(),
+  })
   .option('--config <file>', 'Config file')
   .option('--depth <depth>', 'Max depth to list dependencies', { default: 8 })
   .action(async (options) => {
@@ -135,7 +148,9 @@ cli
 
 cli
   .command('report <type>', 'Run an inspector report (maintainers | duplicates | sizes)')
-  .option('--root <dir>', 'Root directory', { default: process.cwd() })
+  .option('--root <dir>', 'Root directory', {
+    default: process.cwd(),
+  })
   .option('--config <file>', 'Config file')
   .option('--depth <depth>', 'Max depth to list dependencies', { default: 8 })
   .option('--json', 'Emit JSON to stdout (machine-readable)')
@@ -164,19 +179,25 @@ cli
       config: options.config,
       depth: Number(options.depth),
       json: !!options.json,
-      limit: options.limit != null ? Number(options.limit) : undefined,
+      limit: options.limit != null
+        ? Number(options.limit)
+        : undefined,
       sort: options.sort,
       authors,
       includePublint: options.publint !== false,
       latestOnly: options.latestOnly !== false,
-      minVersions: options.minVersions != null ? Number(options.minVersions) : undefined,
+      minVersions: options.minVersions != null
+        ? Number(options.minVersions)
+        : undefined,
       includeWorkspace: !!options.includeWorkspace,
     })
   })
 
 cli
   .command('mcp', 'Start an MCP stdio server exposing report tools to coding agents (experimental)')
-  .option('--root <dir>', 'Root directory', { default: process.cwd() })
+  .option('--root <dir>', 'Root directory', {
+    default: process.cwd(),
+  })
   .option('--config <file>', 'Config file')
   .option('--depth <depth>', 'Max depth to list dependencies', { default: 8 })
   .action(async (options) => {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { NpmMetaLatest } from 'node-modules-tools'
 import DisplayVersion from '@antfu/design/components/Display/DisplayVersion.vue'
-import { difference, isGreater } from 'verkit'
+import { difference, isGreaterThan } from 'verkit'
 import { computed } from 'vue'
 import { Tooltip } from 'vue-afloat'
 import DisplayDateBadge from './DateBadge.vue'
@@ -23,7 +23,7 @@ const versionDiff = computed(() => {
 const updateAvailable = computed(() => {
   if (!props.latest || !props.version)
     return false
-  return isGreater(props.latest.version, props.version)
+  return isGreaterThan(props.latest.version, props.version)
 })
 </script>
 

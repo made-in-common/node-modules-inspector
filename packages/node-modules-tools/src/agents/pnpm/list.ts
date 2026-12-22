@@ -43,7 +43,10 @@ async function resolveRoot(options: ListPackageDependenciesOptions) {
   let raw: string | undefined
   if (options.workspace === false) {
     try {
-      raw = (await x('pnpm', ['root'], { throwOnError: true, nodeOptions: { cwd: options.cwd } }))
+      raw = (await x('pnpm', ['root'], {
+        throwOnError: true,
+        nodeOptions: { cwd: options.cwd },
+      }))
         .stdout
         .trim()
     }
@@ -54,13 +57,19 @@ async function resolveRoot(options: ListPackageDependenciesOptions) {
   }
   else {
     try {
-      raw = (await x('pnpm', ['root', '-w'], { throwOnError: true, nodeOptions: { cwd: options.cwd } }))
+      raw = (await x('pnpm', ['root', '-w'], {
+        throwOnError: true,
+        nodeOptions: { cwd: options.cwd },
+      }))
         .stdout
         .trim()
     }
     catch {
       try {
-        raw = (await x('pnpm', ['root'], { throwOnError: true, nodeOptions: { cwd: options.cwd } }))
+        raw = (await x('pnpm', ['root'], {
+          throwOnError: true,
+          nodeOptions: { cwd: options.cwd },
+        }))
           .stdout
           .trim()
       }
@@ -70,7 +79,9 @@ async function resolveRoot(options: ListPackageDependenciesOptions) {
       }
     }
   }
-  return raw ? dirname(raw) : options.cwd
+  return raw
+    ? dirname(raw)
+    : options.cwd
 }
 
 async function getPnpmVersion(
@@ -83,7 +94,10 @@ async function getPnpmVersion(
     return fromDisk
 
   try {
-    const raw = await x('pnpm', ['--version'], { throwOnError: true, nodeOptions: { cwd: options.cwd } })
+    const raw = await x('pnpm', ['--version'], {
+      throwOnError: true,
+      nodeOptions: { cwd: options.cwd },
+    })
     return raw.stdout.trim()
   }
   catch (err) {
@@ -94,7 +108,12 @@ async function getPnpmVersion(
 }
 
 async function getDependenciesTree(options: ListPackageDependenciesOptions): Promise<PnpmDependencyHierarchy[]> {
-  const args = ['ls', '--json', '--depth', String(options.depth)]
+  const args = [
+    'ls',
+    '--json',
+    '--depth',
+    String(options.depth),
+  ]
   if (options.monorepo)
     args.push('--recursive')
   if (options.workspace === false)
@@ -122,7 +141,7 @@ async function getDependenciesTree(options: ListPackageDependenciesOptions): Pro
     })
 
   if (!Array.isArray(json))
-    throw new Error(`Failed to parse \`pnpm ls\` output, expected an array but got: ${String(json)}`)
+    throw new TypeError(`Failed to parse \`pnpm ls\` output, expected an array but got: ${String(json)}`)
 
   return json
 }
@@ -156,7 +175,9 @@ export async function listPnpmPackagesFromCli(
       if (path === '.')
         path = ''
       const suffix = path.toLowerCase().replace(/[^a-z0-9-]+/g, '_').slice(0, 20)
-      name = suffix ? `#workspace-${suffix}` : '#workspace-root'
+      name = suffix
+        ? `#workspace-${suffix}`
+        : '#workspace-root'
     }
     const version = pkg.version || '0.0.0'
     const node: PackageNodeRaw = {
@@ -191,7 +212,9 @@ export async function listPnpmPackagesFromCli(
     const node = packages.get(spec) || {
       spec,
       name: aliasName,
-      resolvedName: aliasName !== raw.from ? raw.from : undefined,
+      resolvedName: aliasName !== raw.from
+        ? raw.from
+        : undefined,
       version,
       filepath: aliasFilepath || raw.path,
       dependencies: new Set(),

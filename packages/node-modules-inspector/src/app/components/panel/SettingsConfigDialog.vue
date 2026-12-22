@@ -8,7 +8,9 @@ const open = defineModel<boolean>('open', { required: true })
 
 const CONFIG_FILENAME = 'node-modules-inspector.config.ts'
 
-const content = computed(() => (open.value ? generateConfigFile() : ''))
+const content = computed(() => (open.value
+  ? generateConfigFile()
+  : ''))
 
 const { copy, copied } = useClipboard({ source: content, copiedDuring: 1500 })
 

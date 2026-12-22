@@ -22,7 +22,9 @@ export function populateRawResult(input: ListPackageDependenciesRawResult): List
     node.dependents = new Set()
     node.flatDependencies = new Set()
     node.flatDependents = new Set()
-    node.flatClusters = pkg.clusters.size > 0 ? new Set(pkg.clusters) : new Set()
+    node.flatClusters = pkg.clusters.size > 0
+      ? new Set(pkg.clusters)
+      : new Set()
     node.depth = pkg.workspace ? 0 : Infinity
     node.shallowestDependent = undefined
     packages.set(spec, node)
@@ -62,7 +64,9 @@ export function populateRawResult(input: ListPackageDependenciesRawResult): List
         nonPeer.push(depIdx)
     }
 
-    nonPeerDeps[i] = nonPeer.length > 0 ? nonPeer : EMPTY_ADJ
+    nonPeerDeps[i] = nonPeer.length > 0
+      ? nonPeer
+      : EMPTY_ADJ
   }
 
   // 1. BFS from workspace roots for shortest-path `depth` and `shallowestDependent`

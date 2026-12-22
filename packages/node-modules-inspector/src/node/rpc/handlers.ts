@@ -348,7 +348,9 @@ export function createInspectorRpcHandlers(options: CreateInspectorRpcHandlersOp
       },
     })
 
-    const hash = getHash([...result.packages.keys()].sort())
+    const hash = getHash([
+      ...result.packages.keys(),
+    ].sort())
 
     const buildTasks: (Promise<void>)[] = []
 
@@ -360,7 +362,9 @@ export function createInspectorRpcHandlers(options: CreateInspectorRpcHandlersOp
       buildTasks.push((async () => {
         log(c.cyan`${MARK_NODE} Running publint...`)
         const limit = pLimit(20)
-        await Promise.all([...result.packages.values()]
+        await Promise.all([
+          ...result.packages.values(),
+        ]
           .map(pkg => limit(async () => {
             pkg.resolved.publint ||= await getPublint(pkg, false)
           })))
@@ -390,8 +394,12 @@ export function createInspectorRpcHandlers(options: CreateInspectorRpcHandlersOp
     await Promise.all(buildTasks)
 
     const [npmMetaMap, npmMetaLatestMap] = await Promise.all([
-      options.fetchNpmMeta !== false ? npmMetaCache.ensureLoaded() : null,
-      options.fetchNpmMetaLatest !== false ? npmMetaLatestCache.ensureLoaded() : null,
+      options.fetchNpmMeta !== false
+        ? npmMetaCache.ensureLoaded()
+        : null,
+      options.fetchNpmMetaLatest !== false
+        ? npmMetaLatestCache.ensureLoaded()
+        : null,
     ])
 
     if (npmMetaMap || npmMetaLatestMap) {

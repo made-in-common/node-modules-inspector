@@ -102,7 +102,9 @@ function serialize(value: unknown, indent: number): string {
     if (keys.length === 0)
       return '{}'
     const items = keys.map((k) => {
-      const key = IDENTIFIER_RE.test(k) ? k : JSON.stringify(k)
+      const key = IDENTIFIER_RE.test(k)
+        ? k
+        : JSON.stringify(k)
       return `${padInner}${key}: ${serialize((value as any)[k], indent + 1)},`
     }).join('\n')
     return `{\n${items}\n${pad}}`

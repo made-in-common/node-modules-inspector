@@ -92,7 +92,9 @@ describe('parseInstallSpecs', () => {
   it('parses input with only excludes', () => {
     expect(parseInstallSpecs('-vite')).toEqual({
       dependencies: {},
-      excludes: [{ name: 'vite', range: '*' }],
+      excludes: [
+        { name: 'vite', range: '*' },
+      ],
     })
   })
 })
@@ -104,34 +106,44 @@ describe('constructExcludeMatcher', () => {
   })
 
   it('matches by exact name for bare excludes', () => {
-    const isExcluded = constructExcludeMatcher([{ name: 'vite', range: '*' }])
+    const isExcluded = constructExcludeMatcher([
+      { name: 'vite', range: '*' },
+    ])
     expect(isExcluded('vite', '^5')).toBe(true)
     expect(isExcluded('vite', 'latest')).toBe(true)
     expect(isExcluded('vitest', '^1')).toBe(false)
   })
 
   it('matches scoped names', () => {
-    const isExcluded = constructExcludeMatcher([{ name: '@nuxt/kit', range: '*' }])
+    const isExcluded = constructExcludeMatcher([
+      { name: '@nuxt/kit', range: '*' },
+    ])
     expect(isExcluded('@nuxt/kit', '^3')).toBe(true)
     expect(isExcluded('@nuxt/schema', '^3')).toBe(false)
   })
 
   it('matches wildcard patterns', () => {
-    const isExcluded = constructExcludeMatcher([{ name: '*eslint*', range: '*' }])
+    const isExcluded = constructExcludeMatcher([
+      { name: '*eslint*', range: '*' },
+    ])
     expect(isExcluded('eslint', '^9')).toBe(true)
     expect(isExcluded('@antfu/eslint-config', '^4')).toBe(true)
     expect(isExcluded('prettier', '^3')).toBe(false)
   })
 
   it('matches ranged excludes against the requested range', () => {
-    const isExcluded = constructExcludeMatcher([{ name: 'vite', range: '5' }])
+    const isExcluded = constructExcludeMatcher([
+      { name: 'vite', range: '5' },
+    ])
     expect(isExcluded('vite', '^5')).toBe(true)
     expect(isExcluded('vite', '5.1.0')).toBe(true)
     expect(isExcluded('vite', '^4')).toBe(false)
   })
 
   it('matches ranged excludes against non-semver requested ranges', () => {
-    const isExcluded = constructExcludeMatcher([{ name: 'vite', range: '5' }])
+    const isExcluded = constructExcludeMatcher([
+      { name: 'vite', range: '5' },
+    ])
     // dist-tag / unknown requested range — fall back to name match
     expect(isExcluded('vite', 'latest')).toBe(true)
   })

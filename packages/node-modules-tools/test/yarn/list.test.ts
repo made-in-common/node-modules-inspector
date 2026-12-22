@@ -41,8 +41,14 @@ const info = [
       ],
     },
   },
-  { value: 'ms@npm:2.1.3', children: { Version: '2.1.3' } },
-  { value: 'tinyexec@npm:0.3.2', children: { Version: '0.3.2' } },
+  {
+    value: 'ms@npm:2.1.3',
+    children: { Version: '2.1.3' },
+  },
+  {
+    value: 'tinyexec@npm:0.3.2',
+    children: { Version: '0.3.2' },
+  },
   {
     value: 'fsevents@patch:fsevents@npm%3A2.3.3#optional!builtin<compat/fsevents>::version=2.3.3&hash=df0bf1',
     children: { Version: '2.3.3' },
@@ -51,7 +57,10 @@ const info = [
     value: 'local-lib@portal:../local-lib::locator=yarn-test%40workspace%3A.',
     children: { Version: '0.1.0' },
   },
-  { value: 'missing-opt@npm:1.0.0', children: { Version: '1.0.0' } },
+  {
+    value: 'missing-opt@npm:1.0.0',
+    children: { Version: '1.0.0' },
+  },
 ]
 
 const options = {
@@ -220,21 +229,27 @@ describe('listYarnPackageDependencies', () => {
         value: 'yarn-test@workspace:.',
         children: {
           Version: '1.0.0',
-          Dependencies: [{ descriptor: 'debug@npm:4.4.0', locator: 'debug@npm:4.4.0' }],
+          Dependencies: [
+            { descriptor: 'debug@npm:4.4.0', locator: 'debug@npm:4.4.0' },
+          ],
         },
       },
       {
         value: 'debug@npm:4.4.0',
         children: {
           Version: '4.4.0',
-          Dependencies: [{ descriptor: 'ms@npm:2.1.3', locator: 'ms@npm:2.1.3' }],
+          Dependencies: [
+            { descriptor: 'ms@npm:2.1.3', locator: 'ms@npm:2.1.3' },
+          ],
         },
       },
       {
         value: 'ms@npm:2.1.3',
         children: {
           Version: '2.1.3',
-          Dependencies: [{ descriptor: 'debug@npm:4.4.0', locator: 'debug@npm:4.4.0' }],
+          Dependencies: [
+            { descriptor: 'debug@npm:4.4.0', locator: 'debug@npm:4.4.0' },
+          ],
         },
       },
     ]

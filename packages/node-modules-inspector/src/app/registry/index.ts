@@ -73,7 +73,9 @@ export function createRegistryBackend(
       // landing page's error box (via `fetchData(..., propagateError)`),
       // instead of dropping the user into an empty graph with only a toast.
       const requestedCount = Object.keys(dependencies).length
-      const root = [...result.packages.values()].find(pkg => pkg.workspace)
+      const root = [
+        ...result.packages.values(),
+      ].find(pkg => pkg.workspace)
       const resolvedTopLevel = root?.dependencies.size ?? 0
       if (requestedCount && !resolvedTopLevel) {
         const reasons = warnings
@@ -87,7 +89,9 @@ export function createRegistryBackend(
       }
 
       return {
-        hash: getHash([...result.packages.keys()].sort()),
+        hash: getHash([
+          ...result.packages.keys(),
+        ].sort()),
         timestamp: Date.now(),
         ...result,
         config: {

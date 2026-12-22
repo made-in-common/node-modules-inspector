@@ -41,7 +41,9 @@ const groups = computed<Group[]>(() => {
       map.get(type)?.push(pkg)
     }
 
-    return [...map.entries()]
+    return [
+      ...map.entries(),
+    ]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([type, packages]) => ({
         name: type,
@@ -61,7 +63,9 @@ const groups = computed<Group[]>(() => {
       }
     }
 
-    return [...map.entries()]
+    return [
+      ...map.entries(),
+    ]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([cluster, packages]) => ({
         name: cluster,
@@ -74,9 +78,13 @@ const groups = computed<Group[]>(() => {
     const map = new Map<string, { author: ParsedAuthor, packages: PackageNode[] }>()
     const UNSPECIFIED: ParsedAuthor = { type: 'text', name: '<Unspecified>' }
     for (const pkg of payloads.filtered.packages) {
-      const authors = pkg.resolved.authors?.length ? pkg.resolved.authors : [UNSPECIFIED]
+      const authors = pkg.resolved.authors?.length
+        ? pkg.resolved.authors
+        : [UNSPECIFIED]
       for (const author of authors) {
-        const key = author.type === 'github' ? `@${author.github}` : author.name
+        const key = author.type === 'github'
+          ? `@${author.github}`
+          : author.name
         let entry = map.get(key)
         if (!entry) {
           entry = { author, packages: [] }
@@ -86,7 +94,9 @@ const groups = computed<Group[]>(() => {
       }
     }
 
-    return [...map.entries()]
+    return [
+      ...map.entries(),
+    ]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, { author, packages }]) => ({
         name: key,
@@ -104,7 +114,9 @@ const groups = computed<Group[]>(() => {
       map.get(license)?.push(pkg)
     }
 
-    return [...map.entries()]
+    return [
+      ...map.entries(),
+    ]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([license, packages]) => ({
         name: license,
@@ -117,18 +129,29 @@ const groups = computed<Group[]>(() => {
     // Grouped by how many of the three signals a package has, best first. Only
     // the top and bottom groups are a single combination, so the others are
     // named by count and spelled out in the tooltip.
-    const map = new Map<number, PackageNode[]>([[3, []], [2, []], [1, []], [0, []]])
+    const map = new Map<number, PackageNode[]>([
+      [3, []],
+      [2, []],
+      [1, []],
+      [0, []],
+    ])
     for (const pkg of payloads.filtered.packages)
       map.get(getSupplyChainScore(getNpmMeta(pkg)))!.push(pkg)
 
-    return [...map.entries()]
+    return [
+      ...map.entries(),
+    ]
       .map(([score, packages]) => ({
         name: score === 3
           ? `All ${SUPPLY_CHAIN_SIGNALS.length} Signals`
-          : score === 0 ? 'No Signals' : `${score} of ${SUPPLY_CHAIN_SIGNALS.length} Signals`,
+          : score === 0
+            ? 'No Signals'
+            : `${score} of ${SUPPLY_CHAIN_SIGNALS.length} Signals`,
         description: score === 3
           ? SUPPLY_CHAIN_SIGNALS.join(' + ')
-          : `${score === 0 ? 'None' : `Any ${score}`} of: ${SUPPLY_CHAIN_SIGNALS.join(', ')}`,
+          : `${score === 0
+            ? 'None'
+            : `Any ${score}`} of: ${SUPPLY_CHAIN_SIGNALS.join(', ')}`,
         packages,
         expanded: score > 0,
       }))
@@ -145,10 +168,14 @@ const groups = computed<Group[]>(() => {
       map.get(depth)?.push(pkg)
     }
 
-    return [...map.entries()]
+    return [
+      ...map.entries(),
+    ]
       .sort(([a], [b]) => a - b)
       .map(([depth, packages]) => ({
-        name: depth === 0 ? 'Workspace Packages' : `Depth ${depth}`,
+        name: depth === 0
+          ? 'Workspace Packages'
+          : `Depth ${depth}`,
         packages,
         expanded: depth < 3,
       }))

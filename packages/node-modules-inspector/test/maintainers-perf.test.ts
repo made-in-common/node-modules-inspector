@@ -25,7 +25,9 @@ function makePkg(input: PkgInput): PackageNode {
         dependencies: input.dependencies,
         peerDependencies: input.peerDependencies,
       },
-      repository: input.repoUrl ? { url: input.repoUrl } : undefined,
+      repository: input.repoUrl
+        ? { url: input.repoUrl }
+        : undefined,
       publint: input.publint,
     },
   } as unknown as PackageNode
@@ -53,7 +55,17 @@ function referenceComputeMaintainerActions(
   versions: Map<string, PackageNode[]>,
   catalogs?: Record<string, Record<string, string>>,
 ) {
-  const NON_SEMVER = ['workspace:', 'link:', 'file:', 'npm:', 'git+', 'git:', 'http:', 'https:', 'github:']
+  const NON_SEMVER = [
+    'workspace:',
+    'link:',
+    'file:',
+    'npm:',
+    'git+',
+    'git:',
+    'http:',
+    'https:',
+    'github:',
+  ]
   const resolveRange = (range: string, depName: string) => {
     if (!range.startsWith('catalog:'))
       return range
@@ -163,14 +175,20 @@ function referenceComputeMaintainerActions(
           depName,
           depType,
           declaredRange,
-          rawRange: rawRange === declaredRange ? undefined : rawRange,
-          catalogName: rawRange.startsWith('catalog:') ? (rawRange.slice('catalog:'.length) || 'default') : undefined,
+          rawRange: rawRange === declaredRange
+            ? undefined
+            : rawRange,
+          catalogName: rawRange.startsWith('catalog:')
+            ? (rawRange.slice('catalog:'.length) || 'default')
+            : undefined,
           installedHighestVersion: entry.highestVersion,
           installedHighest: entry.highestPkg,
           installedVersions: entry.versions,
           migratedCount: entry.migrated,
           totalCount: total,
-          migrationRatio: total ? entry.migrated / total : 0,
+          migrationRatio: total
+            ? entry.migrated / total
+            : 0,
           depth: consumer.depth,
           key: `${consumer.spec}::${depType}::${depName}`,
         })
@@ -230,7 +248,14 @@ describe('computeMaintainerActions parity & optimization', () => {
           'mono-dep': '^1.0.0',
           'single-dep': 'catalog:',
         },
-        publint: [{ type: 'warning', code: 'W1', message: 'warn', args: {} } as unknown as PublintMessage],
+        publint: [
+          {
+            type: 'warning',
+            code: 'W1',
+            message: 'warn',
+            args: {},
+          } as unknown as PublintMessage,
+        ],
       }),
       // Monorepo sibling shares repoUrl with mono-dep: still counted in behind/totalCount, skipped from items
       makePkg({
@@ -266,7 +291,10 @@ describe('computeMaintainerActions parity & optimization', () => {
       }),
     ]
 
-    const all = [...consumers, ...deps]
+    const all = [
+      ...consumers,
+      ...deps,
+    ]
     const versions = buildVersions(all)
     const catalogs = {
       default: { 'single-dep': '^3.0.0' },
@@ -298,7 +326,16 @@ describe('computeMaintainerActions parity & optimization', () => {
         deps.push(makePkg({ name: `dep-${i}`, version: '0.4.2' }))
     }
 
-    const rangePool = ['^1.0.0', '^1.2.0', '~1.2.0', '^2.0.0', '1.2.0', '>=1.0.0 <2.0.0', '^0.3.0', '^1.0.0 || ^2.0.0']
+    const rangePool = [
+      '^1.0.0',
+      '^1.2.0',
+      '~1.2.0',
+      '^2.0.0',
+      '1.2.0',
+      '>=1.0.0 <2.0.0',
+      '^0.3.0',
+      '^1.0.0 || ^2.0.0',
+    ]
     const consumers: PackageNode[] = []
     for (let i = 0; i < consumerCount; i++) {
       const dependencies: Record<string, string> = {}
@@ -317,7 +354,10 @@ describe('computeMaintainerActions parity & optimization', () => {
       }))
     }
 
-    const all = [...consumers, ...deps]
+    const all = [
+      ...consumers,
+      ...deps,
+    ]
     const versions = buildVersions(all)
 
     const expected = referenceComputeMaintainerActions(all, versions)

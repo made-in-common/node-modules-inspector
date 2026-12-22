@@ -12,7 +12,10 @@ function pkg(name: string, version: string): PackageNode {
 
 describe('computeDuplicates', () => {
   it('returns empty when no duplicates', () => {
-    expect(computeDuplicates([pkg('a', '1.0.0'), pkg('b', '1.0.0')])).toEqual([])
+    expect(computeDuplicates([
+      pkg('a', '1.0.0'),
+      pkg('b', '1.0.0'),
+    ])).toEqual([])
   })
 
   it('groups by name and sorts versions ascending', () => {
@@ -22,7 +25,11 @@ describe('computeDuplicates', () => {
       pkg('b', '1.0.0'),
     ])
     expect(result).toEqual([
-      { name: 'a', versions: ['1.0.0', '2.0.0'], specs: ['a@1.0.0', 'a@2.0.0'] },
+      {
+        name: 'a',
+        versions: ['1.0.0', '2.0.0'],
+        specs: ['a@1.0.0', 'a@2.0.0'],
+      },
     ])
   })
 
@@ -46,7 +53,11 @@ describe('computeDuplicates', () => {
       pkg('b', '3.0.0'),
     ]
     expect(computeDuplicates(packages, { minVersions: 3 })).toEqual([
-      { name: 'b', versions: ['1.0.0', '2.0.0', '3.0.0'], specs: ['b@1.0.0', 'b@2.0.0', 'b@3.0.0'] },
+      {
+        name: 'b',
+        versions: ['1.0.0', '2.0.0', '3.0.0'],
+        specs: ['b@1.0.0', 'b@2.0.0', 'b@3.0.0'],
+      },
     ])
   })
 

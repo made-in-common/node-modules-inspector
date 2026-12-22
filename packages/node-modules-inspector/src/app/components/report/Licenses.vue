@@ -34,7 +34,9 @@ const licensesGroup = computed(() => {
       group.set(key, [])
     group.get(key)!.push(pkg)
   }
-  return [...group.entries()]
+  return [
+    ...group.entries(),
+  ]
     .sort((a, b) => a[1].length - b[1].length)
 })
 

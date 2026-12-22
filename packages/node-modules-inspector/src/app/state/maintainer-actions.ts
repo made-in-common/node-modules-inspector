@@ -33,7 +33,9 @@ export const maintainerActions = computed<MaintainerActionItem[]>(() => {
     catalogs: rawPayload.value?.catalogs,
     publintFallback: (pkg) => {
       const fetched = rawPublintMessages.value.get(pkg.spec)
-      return fetched ? [...fetched] : null
+      return fetched
+        ? [...fetched]
+        : null
     },
   })
 })
@@ -47,10 +49,14 @@ export function findMaintainerActionByKey(key: string | undefined): MaintainerAc
 export const maintainerActionSortMode = computed<MaintainerActionSortMode>({
   get: () => {
     const v = query.actionSort
-    return v === 'migration' || v === 'latest' ? v : 'depth'
+    return v === 'migration' || v === 'latest'
+      ? v
+      : 'depth'
   },
   set: (v) => {
-    query.actionSort = v === 'depth' ? undefined : v
+    query.actionSort = v === 'depth'
+      ? undefined
+      : v
   },
 })
 
@@ -66,9 +72,13 @@ export const maintainerActionAuthors = computed(() => {
 })
 
 export const maintainerFilter = computed<string[]>({
-  get: () => query.selectedAuthors ? query.selectedAuthors.split(',').filter(Boolean) : [],
+  get: () => query.selectedAuthors
+    ? query.selectedAuthors.split(',').filter(Boolean)
+    : [],
   set: (v) => {
-    query.selectedAuthors = v.length ? v.join(',') : undefined
+    query.selectedAuthors = v.length
+      ? v.join(',')
+      : undefined
   },
 })
 

@@ -30,7 +30,9 @@ function createComputedPayload(getter: () => PackageNode[]) {
   }
 
   const has = (spec: string | PackageNode): boolean => {
-    return map.value.has(typeof spec === 'string' ? spec : spec.spec)
+    return map.value.has(typeof spec === 'string'
+      ? spec
+      : spec.spec)
   }
 
   const getList = (specs: Iterable<string>): PackageNode[] => {
@@ -194,7 +196,10 @@ const _compareA = createComputedPayload(() => {
     return []
   const packages = new Set(
     _available.getList(filters.state.compareA)
-      .flatMap(pkg => [pkg, ..._available.flatDependencies(pkg)]),
+      .flatMap(pkg => [
+        pkg,
+        ..._available.flatDependencies(pkg),
+      ]),
   )
   return Array.from(packages)
 })
@@ -204,7 +209,10 @@ const _compareB = createComputedPayload(() => {
     return []
   const packages = new Set(
     _available.getList(filters.state.compareB)
-      .flatMap(pkg => [pkg, ..._available.flatDependencies(pkg)]),
+      .flatMap(pkg => [
+        pkg,
+        ..._available.flatDependencies(pkg),
+      ]),
   )
   return Array.from(packages)
 })
@@ -239,12 +247,16 @@ export function getNpmMetaLatest(input: PackageNode | string): NpmMetaLatest | n
     return fetched || null
   if (!fetched)
     return resolved
-  return resolved.fetechedAt >= fetched.fetechedAt ? resolved : fetched
+  return resolved.fetechedAt >= fetched.fetechedAt
+    ? resolved
+    : fetched
 }
 
 export function getPublishTime(input: PackageNode | string) {
   const time = getNpmMeta(input)?.publishedAt
-  return time ? new Date(time) : null
+  return time
+    ? new Date(time)
+    : null
 }
 
 export type DeprecationType = 'package' | 'current' | 'future'

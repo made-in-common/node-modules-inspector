@@ -13,7 +13,9 @@ withDefaults(defineProps<{
 })
 
 function keyOf(author: ParsedAuthor) {
-  return author.type === 'github' ? `@${author.github}` : author.name
+  return author.type === 'github'
+    ? `@${author.github}`
+    : author.name
 }
 </script>
 

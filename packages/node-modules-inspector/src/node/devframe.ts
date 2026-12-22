@@ -37,11 +37,15 @@ export default defineDevframe({
   },
   // Shared "open in editor / reveal in finder" RPC — one installation, used
   // by any devframe on the host instead of each shipping its own.
-  services: [{ package: '@devframes/service-open' }],
+  services: [
+    { package: '@devframes/service-open' },
+  ],
   setup(ctx, info) {
     const flags = (info?.flags ?? {}) as InspectorDevframeFlags
     // MCP adapter calls setup() without flags. CLI mcp subcommand sets these env vars as a bridge.
-    const envDepth = process.env.NMI_CLI_DEPTH ? Number(process.env.NMI_CLI_DEPTH) : undefined
+    const envDepth = process.env.NMI_CLI_DEPTH
+      ? Number(process.env.NMI_CLI_DEPTH)
+      : undefined
     const handlers = createInspectorRpcHandlers({
       cwd: flags.root ?? ctx.cwd,
       depth: flags.depth ?? envDepth ?? 8,

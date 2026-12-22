@@ -5,7 +5,9 @@ import { getMajor, isGreaterThanRange, isStable, satisfies, tryParse, tryParseRa
 import { compareSemver } from '../semver'
 
 export function authorKey(author: ParsedAuthor): string {
-  return author.type === 'github' ? `@${author.github}` : author.name
+  return author.type === 'github'
+    ? `@${author.github}`
+    : author.name
 }
 
 interface BaseAction {
@@ -74,7 +76,17 @@ interface PendingUpgradeCandidate {
   entry: DepStats
 }
 
-const NON_SEMVER_PREFIXES = ['workspace:', 'link:', 'file:', 'npm:', 'git+', 'git:', 'http:', 'https:', 'github:']
+const NON_SEMVER_PREFIXES = [
+  'workspace:',
+  'link:',
+  'file:',
+  'npm:',
+  'git+',
+  'git:',
+  'http:',
+  'https:',
+  'github:',
+]
 const SEMVER_CACHE_LIMIT = 4096
 
 // 0 = ignore (ahead or invalid), 1 = satisfies (migrated), 2 = gtr (behind)
@@ -158,7 +170,9 @@ export interface MaintainerActionsInput {
 
 export function computeMaintainerActions(input: MaintainerActionsInput): MaintainerActionItem[] {
   const { catalogs, publintFallback, versions } = input
-  const packages = Array.isArray(input.packages) ? input.packages : Array.from(input.packages)
+  const packages = Array.isArray(input.packages)
+    ? input.packages
+    : Array.from(input.packages)
   const stats = new Map<string, DepStats | null>()
 
   function getStats(depName: string): DepStats | null {
@@ -258,14 +272,18 @@ export function computeMaintainerActions(input: MaintainerActionsInput): Maintai
       depName,
       depType,
       declaredRange,
-      rawRange: rawRange === declaredRange ? undefined : rawRange,
+      rawRange: rawRange === declaredRange
+        ? undefined
+        : rawRange,
       catalogName,
       installedHighestVersion: entry.highestVersion,
       installedHighest: entry.highestPkg,
       installedVersions: entry.versions,
       migratedCount: entry.migrated,
       totalCount: total,
-      migrationRatio: total ? entry.migrated / total : 0,
+      migrationRatio: total
+        ? entry.migrated / total
+        : 0,
       depth: consumer.depth,
       key: `${consumer.spec}::${depType}::${depName}`,
     })
@@ -299,8 +317,11 @@ function getConsumerAuthors(pkg: PackageNode): ParsedAuthor[] {
 }
 
 function actionSortKey(a: MaintainerActionItem, b: MaintainerActionItem): number {
-  if (a.kind !== b.kind)
-    return a.kind === 'publint' ? -1 : 1
+  if (a.kind !== b.kind) {
+    return a.kind === 'publint'
+      ? -1
+      : 1
+  }
   if (a.kind === 'dep-upgrade' && b.kind === 'dep-upgrade') {
     return (b.migrationRatio - a.migrationRatio)
       || a.depName.localeCompare(b.depName)
@@ -310,7 +331,9 @@ function actionSortKey(a: MaintainerActionItem, b: MaintainerActionItem): number
 
 function defaultPublishTimeOf(pkg: PackageNode): Date | undefined {
   const t = pkg.resolved.npmMeta?.publishedAt
-  return t ? new Date(t) : undefined
+  return t
+    ? new Date(t)
+    : undefined
 }
 
 export interface MaintainerGroupOptions {
@@ -369,7 +392,9 @@ export function groupMaintainerActions(
     groups = groups
       .map((g) => {
         const items = g.items.filter(i => i.kind !== 'publint')
-        return items.length === g.items.length ? g : { ...g, items }
+        return items.length === g.items.length
+          ? g
+          : { ...g, items }
       })
       .filter(g => g.items.length > 0)
   }

@@ -9,7 +9,9 @@ const props = defineProps<{
 
 const CHUNK_SIZE = 100
 const hasRaf = typeof requestAnimationFrame === 'function'
-const renderedCount = shallowRef(hasRaf ? Math.min(props.packages.length, CHUNK_SIZE) : props.packages.length)
+const renderedCount = shallowRef(hasRaf
+  ? Math.min(props.packages.length, CHUNK_SIZE)
+  : props.packages.length)
 let rafId: number | undefined
 
 function cancelScheduled() {

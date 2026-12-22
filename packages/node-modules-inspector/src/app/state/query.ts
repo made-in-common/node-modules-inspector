@@ -41,7 +41,12 @@ function kebabCase(str: string) {
 
 function stringifyQuery(object: QueryOptions): string {
   const entries = Object.entries(object)
-    .map(i => [kebabCase(i[0]), Array.isArray(i[1]) ? i[1].join('+') : i[1]])
+    .map(i => [
+      kebabCase(i[0]),
+      Array.isArray(i[1])
+        ? i[1].join('+')
+        : i[1],
+    ])
     .filter(x => !!x[1]) as [string, string][]
   const query = new URLSearchParams(entries)
   return query.toString()

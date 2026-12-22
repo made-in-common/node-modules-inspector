@@ -11,7 +11,11 @@ export function formatBytes(bytes: number): string {
     value /= 1024
     unit++
   }
-  const precision = value < 10 ? 2 : value < 100 ? 1 : 0
+  const precision = value < 10
+    ? 2
+    : value < 100
+      ? 1
+      : 0
   return `${value.toFixed(precision)} ${UNITS[unit]}`
 }
 
@@ -28,12 +32,16 @@ export function visualWidth(s: string): number {
 
 export function padRight(s: string, width: number): string {
   const diff = width - visualWidth(s)
-  return diff > 0 ? s + ' '.repeat(diff) : s
+  return diff > 0
+    ? s + ' '.repeat(diff)
+    : s
 }
 
 export function padLeft(s: string, width: number): string {
   const diff = width - visualWidth(s)
-  return diff > 0 ? ' '.repeat(diff) + s : s
+  return diff > 0
+    ? ' '.repeat(diff) + s
+    : s
 }
 
 export type Alignment = 'left' | 'right'

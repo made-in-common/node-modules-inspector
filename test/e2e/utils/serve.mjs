@@ -18,8 +18,12 @@ const dir = resolve(args[0] || '.')
 const port = Number(args[1] || 0)
 const coopCoep = args.includes('--coop-coep')
 const spaBaseIdx = args.indexOf('--spa-base')
-const spaBaseRaw = spaBaseIdx >= 0 ? args[spaBaseIdx + 1] : '/'
-const spaBase = spaBaseRaw.endsWith('/') ? spaBaseRaw : `${spaBaseRaw}/`
+const spaBaseRaw = spaBaseIdx >= 0
+  ? args[spaBaseIdx + 1]
+  : '/'
+const spaBase = spaBaseRaw.endsWith('/')
+  ? spaBaseRaw
+  : `${spaBaseRaw}/`
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -115,8 +119,15 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(port, '127.0.0.1', () => {
-  const flags = [coopCoep ? 'COOP/COEP' : null, spaBase !== '/' ? `spa-base=${spaBase}` : null]
+  const flags = [
+    coopCoep ? 'COOP/COEP' : null,
+    spaBase !== '/'
+      ? `spa-base=${spaBase}`
+      : null,
+  ]
     .filter(Boolean)
     .join(', ')
-  console.log(`[e2e:serve] ${dir} -> http://127.0.0.1:${port}${flags ? ` (${flags})` : ''}`)
+  console.log(`[e2e:serve] ${dir} -> http://127.0.0.1:${port}${flags
+    ? ` (${flags})`
+    : ''}`)
 })

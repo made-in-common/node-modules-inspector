@@ -15,8 +15,12 @@ const stubHandlers = {} as any
 
 function schemasOf(def: { args?: readonly unknown[], returns?: unknown }) {
   return {
-    input: def.args?.[0] ? toJsonSchema(def.args[0] as any) : null,
-    output: def.returns ? toJsonSchema(def.returns as any) : null,
+    input: def.args?.[0]
+      ? toJsonSchema(def.args[0] as any)
+      : null,
+    output: def.returns
+      ? toJsonSchema(def.returns as any)
+      : null,
   }
 }
 

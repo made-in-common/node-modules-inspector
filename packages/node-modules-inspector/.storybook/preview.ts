@@ -15,18 +15,16 @@ addons.getChannel().on(GLOBALS_UPDATED, ({ globals }: { globals?: { theme?: stri
 })
 
 const preview: Preview = {
+  initialGlobals: {
+    theme: 'light',
+  },
   parameters: {
     layout: 'centered',
     controls: { expanded: true },
-    options: {
-      // Overview lands first; the rest fall back to alphabetical.
-      storySort: { order: ['Overview', 'Display', 'UI'] },
-    },
   },
   globalTypes: {
     theme: {
       description: 'Color scheme',
-      defaultValue: 'light',
       toolbar: {
         title: 'Theme',
         icon: 'circlehollow',
@@ -42,7 +40,9 @@ const preview: Preview = {
     (story, context) => {
       const dark = context.globals.theme === 'dark'
       document.documentElement.classList.toggle('dark', dark)
-      return () => h('div', { class: 'p-8 bg-base color-base font-sans' }, [h(story())])
+      return () => h('div', { class: 'p-8 bg-base color-base font-sans' }, [
+        h(story()),
+      ])
     },
   ],
 }

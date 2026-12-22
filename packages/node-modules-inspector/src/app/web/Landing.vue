@@ -35,7 +35,9 @@ function bootContainer() {
   loadContainer().then(({ getContainer }) => getContainer())
 }
 
-const mode = shallowRef<WebMode>(query.mode === 'sandbox' ? 'sandbox' : 'instant')
+const mode = shallowRef<WebMode>(query.mode === 'sandbox'
+  ? 'sandbox'
+  : 'instant')
 const input = shallowRef(query.install?.trim().replace(/\+/g, ' ') || '')
 const packageJson = shallowRef<{ name?: string, dependencies: Record<string, string> } | null>(null)
 const error = shallowRef<any>()
@@ -46,7 +48,9 @@ const fallbackNotice = shallowRef(false)
 
 function setMode(value: WebMode) {
   mode.value = value
-  query.mode = value === 'sandbox' ? 'sandbox' : ''
+  query.mode = value === 'sandbox'
+    ? 'sandbox'
+    : ''
   if (value === 'sandbox')
     bootContainer()
 }
@@ -177,7 +181,9 @@ async function runInstant(deps: Record<string, string>) {
 
 async function runSandbox(deps: Record<string, string>) {
   const args = Object.entries(deps)
-    .map(([name, range]) => (!range || range === '*') ? name : `${name}@${range}`)
+    .map(([name, range]) => (!range || range === '*')
+      ? name
+      : `${name}@${range}`)
   try {
     showTerminal.value = true
     openTerminal.value = true

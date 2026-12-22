@@ -16,7 +16,9 @@ const meta = computed(() => getNpmMeta(props.pkg))
  * How many of the three supply-chain signals (provenance, trusted publisher,
  * staged publish) this package has. `undefined` when there is no npm meta yet.
  */
-const score = computed(() => meta.value ? getSupplyChainScore(meta.value) : undefined)
+const score = computed(() => meta.value
+  ? getSupplyChainScore(meta.value)
+  : undefined)
 
 const isShown = computed(() => {
   if (score.value === undefined)
@@ -32,7 +34,9 @@ const TRUSTED_PUBLISHER = 'by a trusted publisher'
 const description = computed(() => {
   const m = meta.value
   const state = m?.provenance
-    ? `signed with provenance${m.trustedPublisher ? ` ${TRUSTED_PUBLISHER}` : ''}`
+    ? `signed with provenance${m.trustedPublisher
+      ? ` ${TRUSTED_PUBLISHER}`
+      : ''}`
     : m?.trustedPublisher
       ? `published ${TRUSTED_PUBLISHER}`
       : 'not signed with provenance'

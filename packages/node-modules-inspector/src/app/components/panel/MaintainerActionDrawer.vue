@@ -24,7 +24,9 @@ watch(
 )
 
 const groupActions = computed<MaintainerActionItem[]>(() =>
-  item.value ? getMaintainerActionsFor(item.value.consumer) : [],
+  item.value
+    ? getMaintainerActionsFor(item.value.consumer)
+    : [],
 )
 
 const groupDepUpgrades = computed<DepUpgradeAction[]>(() =>
@@ -49,7 +51,9 @@ const agentPrompt = computed(() => {
 const { copy, copied } = useClipboard({ source: agentPrompt, copiedDuring: 1500 })
 
 const ratioPct = computed(() =>
-  item.value?.kind === 'dep-upgrade' ? Math.round(item.value.migrationRatio * 100) : 0,
+  item.value?.kind === 'dep-upgrade'
+    ? Math.round(item.value.migrationRatio * 100)
+    : 0,
 )
 
 const open = computed({

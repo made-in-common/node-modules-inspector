@@ -13,7 +13,10 @@ const payload = payloads.available
 const selectedA = shallowReactive(new Set<PackageNode>())
 const selectedB = shallowReactive(new Set<PackageNode>())
 
-const selectedAll = computed(() => [...selectedA, ...selectedB])
+const selectedAll = computed(() => [
+  ...selectedA,
+  ...selectedB,
+])
 
 const rootPackages = computed(() => {
   return [

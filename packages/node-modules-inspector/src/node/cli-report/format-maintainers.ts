@@ -18,20 +18,33 @@ function formatGroup(group: MaintainersGroupDto): string {
     if (item.kind === 'publint') {
       const counts = item.counts
       const parts: string[] = []
-      if (counts.error)
-        parts.push(c.red(`${counts.error} error${counts.error === 1 ? '' : 's'}`))
-      if (counts.warning)
-        parts.push(c.yellow(`${counts.warning} warning${counts.warning === 1 ? '' : 's'}`))
-      if (counts.suggestion)
-        parts.push(c.blue(`${counts.suggestion} suggestion${counts.suggestion === 1 ? '' : 's'}`))
+      if (counts.error) {
+        parts.push(c.red(`${counts.error} error${counts.error === 1
+          ? ''
+          : 's'}`))
+      }
+      if (counts.warning) {
+        parts.push(c.yellow(`${counts.warning} warning${counts.warning === 1
+          ? ''
+          : 's'}`))
+      }
+      if (counts.suggestion) {
+        parts.push(c.blue(`${counts.suggestion} suggestion${counts.suggestion === 1
+          ? ''
+          : 's'}`))
+      }
       lines.push(`  ${c.magenta('publint')}  ${parts.join(', ')}`)
     }
     else {
       const ratio = item.totalCount
         ? `${item.migratedCount}/${item.totalCount} (${Math.round(item.migrationRatio * 100)}%)`
         : '—'
-      const type = item.depType === 'peer' ? c.cyan('peer') : c.green('prod')
-      const catalog = item.catalogName ? c.dim(` catalog:${item.catalogName}`) : ''
+      const type = item.depType === 'peer'
+        ? c.cyan('peer')
+        : c.green('prod')
+      const catalog = item.catalogName
+        ? c.dim(` catalog:${item.catalogName}`)
+        : ''
       lines.push(`  ${type}  ${c.bold(item.depName)} ${c.dim(item.declaredRange)} → ${c.green(`v${item.installedHighestVersion}`)}${catalog}  ${c.dim(`migration ${ratio}`)}`)
     }
   }
@@ -44,6 +57,8 @@ export function formatMaintainers(groups: MaintainersGroupDto[]): string {
     return c.green('No maintainer actions found.\n')
 
   const blocks = groups.map(formatGroup).join('\n\n')
-  const summary = c.dim(`\n${groups.length} consumer${groups.length === 1 ? '' : 's'} with actions\n`)
+  const summary = c.dim(`\n${groups.length} consumer${groups.length === 1
+    ? ''
+    : 's'} with actions\n`)
   return `${blocks}\n${summary}`
 }

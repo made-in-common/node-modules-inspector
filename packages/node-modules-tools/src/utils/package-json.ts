@@ -113,13 +113,19 @@ export function normalizePkgFundings(json: PackageJson): ParsedFunding[] | undef
   const rawFunding: RawFunding | RawFunding[] | undefined = json.funding
   let fundings: NormalizedFunding[]
   if (typeof rawFunding === 'string') {
-    fundings = [{ url: rawFunding }]
+    fundings = [
+      { url: rawFunding },
+    ]
   }
   else if (Array.isArray(rawFunding)) {
-    fundings = rawFunding.map(f => typeof f === 'string' ? { url: f } : f)
+    fundings = rawFunding.map(f => typeof f === 'string'
+      ? { url: f }
+      : f)
   }
   else {
-    fundings = rawFunding ? [rawFunding] : []
+    fundings = rawFunding
+      ? [rawFunding]
+      : []
   }
   if (fundings.length === 0)
     return undefined
@@ -217,12 +223,14 @@ export function normalizePkgAuthors(json: PackageJson): ParsedAuthor[] | undefin
   // the repository org if available. This drops any text-only authors too.
   const org = normalizePkgRepository(json)?.org
   if (org) {
-    return [{
-      type: 'github',
-      github: org,
-      avatar: githubAvatar(org),
-      inferred: true,
-    }]
+    return [
+      {
+        type: 'github',
+        github: org,
+        avatar: githubAvatar(org),
+        inferred: true,
+      },
+    ]
   }
 
   if (!parsed.length)
@@ -260,7 +268,9 @@ export function normalizePkgSideEffects(json: PackageJson): boolean | string[] |
       if (trimmed)
         seen.add(trimmed)
     }
-    return seen.size > 0 ? [...seen] : undefined
+    return seen.size > 0
+      ? [...seen]
+      : undefined
   }
   return undefined
 }
@@ -269,7 +279,9 @@ export function normalizePkgRepository(json: PackageJson): ParsedRepository | un
   if (!json.repository && !json.bugs)
     return undefined
 
-  let url = (typeof json.repository === 'string' ? json.repository : json.repository?.url)
+  let url = (typeof json.repository === 'string'
+    ? json.repository
+    : json.repository?.url)
 
   url = url
     ?.replace(/^github:/, '')
@@ -291,7 +303,9 @@ export function normalizePkgRepository(json: PackageJson): ParsedRepository | un
 
   // Use bugs url to infer repository url
   if (!url) {
-    const bugsUrl = typeof json.bugs === 'string' ? json.bugs : json.bugs?.url
+    const bugsUrl = typeof json.bugs === 'string'
+      ? json.bugs
+      : json.bugs?.url
     if (bugsUrl && bugsUrl.startsWith('https://github.com/'))
       url = bugsUrl.replace(/\/issues$/, '')
   }

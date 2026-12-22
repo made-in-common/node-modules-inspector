@@ -39,5 +39,7 @@ export function computeDuplicates(
 
   entries.sort((a, b) => (b.versions.length - a.versions.length) || a.name.localeCompare(b.name))
 
-  return options.limit ? entries.slice(0, options.limit) : entries
+  return options.limit
+    ? entries.slice(0, options.limit)
+    : entries
 }

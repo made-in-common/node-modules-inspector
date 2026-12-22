@@ -41,7 +41,9 @@ function resolveIdentity(pkg: NpmPackageNode, root: string, fallbackName: string
     if (path === '.')
       path = ''
     const suffix = path.toLowerCase().replace(/[^a-z0-9-]+/g, '_').slice(0, 20)
-    name = suffix ? `#workspace-${suffix}` : fallbackName
+    name = suffix
+      ? `#workspace-${suffix}`
+      : fallbackName
   }
   const version = pkg.version || '0.0.0'
   const id = pkg._id || pkg.pkgid || `${name}@${version}`
@@ -55,13 +57,18 @@ async function resolveRoot(options: ListPackageDependenciesOptions) {
 
   let raw: string | undefined
   try {
-    raw = (await x('npm', ['root'], { throwOnError: true, nodeOptions: { cwd: options.cwd } })).stdout.trim()
+    raw = (await x('npm', ['root'], {
+      throwOnError: true,
+      nodeOptions: { cwd: options.cwd },
+    })).stdout.trim()
   }
   catch (err) {
     console.error('Failed to resolve root directory')
     console.error(err)
   }
-  return raw ? dirname(raw) : options.cwd
+  return raw
+    ? dirname(raw)
+    : options.cwd
 }
 
 async function getNpmVersion(options: ListPackageDependenciesOptions, root: string) {
@@ -70,7 +77,10 @@ async function getNpmVersion(options: ListPackageDependenciesOptions, root: stri
     return fromDisk
 
   try {
-    const raw = await x('npm', ['--version'], { throwOnError: true, nodeOptions: { cwd: options.cwd } })
+    const raw = await x('npm', ['--version'], {
+      throwOnError: true,
+      nodeOptions: { cwd: options.cwd },
+    })
     return raw.stdout.trim()
   }
   catch (err) {
@@ -98,7 +108,7 @@ async function queryDependencies(options: ListPackageDependenciesOptions, query:
     .then(r => r.parseJsonStreamWithConcatArrays<NpmPackageNode>(process.process!.stdout!, 'npm query'))
 
   if (!Array.isArray(json))
-    throw new Error(`Failed to parse \`npm query\` output, expected an array but got: ${String(json)}`)
+    throw new TypeError(`Failed to parse \`npm query\` output, expected an array but got: ${String(json)}`)
 
   return json.filter((pkg): pkg is NpmPackageNode => {
     if (!pkg || typeof pkg !== 'object' || typeof pkg.pkgid !== 'string' || typeof pkg.location !== 'string' || typeof pkg.path !== 'string')
@@ -216,7 +226,9 @@ export async function listNpmPackagesFromCli(
     rootPackage,
   ).forEach((raw) => {
     const spec = packageSpecByLocation.get(raw.location)
-    const pkg = spec ? packages.get(spec) : undefined
+    const pkg = spec
+      ? packages.get(spec)
+      : undefined
     if (!pkg)
       return
 

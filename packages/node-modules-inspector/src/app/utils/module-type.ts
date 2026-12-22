@@ -2,8 +2,23 @@ import type { PackageModuleType, PackageNode } from 'node-modules-tools'
 import { computed } from 'vue'
 import { settings } from '../state/settings'
 
-export const MODULE_TYPES_FULL = ['dual', 'esm', 'faux', 'cjs', 'dts', 'bin', 'unknown'] as PackageModuleType[]
-export const MODULE_TYPES_FULL_SELECT = ['dual', 'esm', 'faux', 'cjs', 'bin', 'unknown'] as PackageModuleType[]
+export const MODULE_TYPES_FULL = [
+  'dual',
+  'esm',
+  'faux',
+  'cjs',
+  'dts',
+  'bin',
+  'unknown',
+] as PackageModuleType[]
+export const MODULE_TYPES_FULL_SELECT = [
+  'dual',
+  'esm',
+  'faux',
+  'cjs',
+  'bin',
+  'unknown',
+] as PackageModuleType[]
 
 // @unocss-include
 export const MODULE_TYPES_COLOR_BADGE = {
@@ -27,7 +42,9 @@ export const MODULE_TYPES_NAME = {
 }
 
 export function getModuleType(node: PackageNode | PackageModuleType) {
-  const type = typeof node === 'string' ? node : node.resolved.module
+  const type = typeof node === 'string'
+    ? node
+    : node.resolved.module
 
   if (settings.value.treatFauxAsESM && type === 'faux')
     return 'esm'

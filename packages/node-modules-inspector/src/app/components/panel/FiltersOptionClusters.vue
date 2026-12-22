@@ -55,7 +55,10 @@ function selectOnly(cluster: string) {
 }
 
 const clusters = Object.fromEntries(
-  clustersAvailableSelect.value.map(x => [x, createClusterRef(x)] as const),
+  clustersAvailableSelect.value.map(x => [
+    x,
+    createClusterRef(x),
+  ] as const),
 ) as Record<string, WritableComputedRef<boolean>>
 </script>
 

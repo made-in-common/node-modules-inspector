@@ -1,7 +1,7 @@
 // Copies the repo-root `skills/` folder into this package so it ships in the
 // published tarball at `<pkg>/skills/`. The root location is the source of
 // truth (it's where humans and most agent-skills tooling look directly); this
-// copy is what `skills-npm` and `npm install` consumers see.
+// copy is what `skills sync` and `npm install` consumers see.
 
 import { existsSync } from 'node:fs'
 import { cp, rm } from 'node:fs/promises'

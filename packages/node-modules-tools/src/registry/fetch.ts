@@ -51,7 +51,9 @@ export function createRegistryFetcher(options: RegistryFetcherOptions = {}): Reg
 
   async function fetchJson(url: string, accept?: string): Promise<any> {
     const res = await fetch(url, {
-      headers: accept ? { accept } : undefined,
+      headers: accept
+        ? { accept }
+        : undefined,
     })
     if (!res.ok)
       throw new Error(`Failed to fetch ${url}: ${res.status} ${res.statusText}`)
@@ -65,7 +67,10 @@ export function createRegistryFetcher(options: RegistryFetcherOptions = {}): Reg
         if (cached?.data && Date.now() - cached.fetchedAt < cachePackumentTtl)
           return cached.data
         const data = await fetchJson(`${base}/${encodeName(name)}`, ACCEPT_ABBREVIATED) as RegistryPackument
-        await cachePackument?.setItem(name, { fetchedAt: Date.now(), data } satisfies CachedPackument)
+        await cachePackument?.setItem(name, {
+          fetchedAt: Date.now(),
+          data,
+        } satisfies CachedPackument)
         return data
       })().catch((err) => {
         // Allow retries on failure

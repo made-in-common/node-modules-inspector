@@ -16,7 +16,9 @@ function topCategory(entry: SizesEntry): string {
   }
   if (!bestKey)
     return ''
-  const pct = entry.bytes ? Math.round((bestBytes / entry.bytes) * 100) : 0
+  const pct = entry.bytes
+    ? Math.round((bestBytes / entry.bytes) * 100)
+    : 0
   return `${bestKey} ${c.dim(`(${pct}%)`)}`
 }
 
@@ -37,6 +39,8 @@ export function formatSizes(entries: SizesEntry[]): string {
   ], rows)
 
   const total = entries.reduce((sum, e) => sum + e.bytes, 0)
-  const summary = c.dim(`\n${entries.length} package${entries.length === 1 ? '' : 's'} · total ${formatBytes(total)}\n`)
+  const summary = c.dim(`\n${entries.length} package${entries.length === 1
+    ? ''
+    : 's'} · total ${formatBytes(total)}\n`)
   return `${table}\n${summary}`
 }

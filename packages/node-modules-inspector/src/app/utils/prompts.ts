@@ -24,16 +24,22 @@ function rangeHighestMajor(range: string): number | undefined {
 
 function fromLabel(declaredRange: string): string {
   const major = rangeHighestMajor(declaredRange)
-  return major !== undefined ? `v${major}` : `\`${declaredRange}\``
+  return major !== undefined
+    ? `v${major}`
+    : `\`${declaredRange}\``
 }
 
 function toLabel(installedHighestVersion: string): string {
   const major = safeMajor(installedHighestVersion)
-  return major !== undefined ? `v${major}` : `v${installedHighestVersion}`
+  return major !== undefined
+    ? `v${major}`
+    : `v${installedHighestVersion}`
 }
 
 function block(item: DepUpgradeAction): string {
-  return item.depType === 'peer' ? 'peerDependencies' : 'dependencies'
+  return item.depType === 'peer'
+    ? 'peerDependencies'
+    : 'dependencies'
 }
 
 function compatGuidance(item: DepUpgradeAction): string {
@@ -44,7 +50,9 @@ function compatGuidance(item: DepUpgradeAction): string {
     : 'a union of both majors'
   if (item.depType === 'peer')
     return `widen \`${block(item)}.${item.depName}\` to a union (e.g. ${unionExample}) so consumers on either major are supported.`
-  const newOnlyExample = toMajor !== undefined ? `\`^${toMajor}.0.0\`` : 'the new major'
+  const newOnlyExample = toMajor !== undefined
+    ? `\`^${toMajor}.0.0\``
+    : 'the new major'
   return `update \`${block(item)}.${item.depName}\` to accept ${toLabel(item.installedHighestVersion)} — ${unionExample} for backward compat, or ${newOnlyExample} for a clean bump.`
 }
 
@@ -85,7 +93,9 @@ function formatPublintLine(msg: PublintAction['messages'][number], pkg: PackageN
 function publintSection(items: PublintAction[], consumerName: string): string[] {
   const total = items.reduce((acc, p) => acc + p.messages.length, 0)
   const lines: string[] = [
-    `Address ${total} publint ${total === 1 ? 'finding' : 'findings'} in \`${consumerName}\`:`,
+    `Address ${total} publint ${total === 1
+      ? 'finding'
+      : 'findings'} in \`${consumerName}\`:`,
     '',
   ]
   for (const action of items) {
@@ -117,9 +127,13 @@ export function buildAgentPromptAll(consumer: PackageNode, items: MaintainerActi
       lines.push('')
     const hasPeer = depItems.some(i => i.depType === 'peer')
     const hasProd = depItems.some(i => i.depType === 'prod')
-    const mix = hasPeer && hasProd ? 'peer and direct' : hasPeer ? 'peer' : 'direct'
+    const mix = hasPeer && hasProd
+      ? 'peer and direct'
+      : hasPeer ? 'peer' : 'direct'
     lines.push(
-      `Update ${depItems.length} ${mix} ${depItems.length === 1 ? 'dependency' : 'dependencies'} in \`${consumer.name}\`:`,
+      `Update ${depItems.length} ${mix} ${depItems.length === 1
+        ? 'dependency'
+        : 'dependencies'} in \`${consumer.name}\`:`,
       '',
       ...depItems.map(i => `- \`${block(i)}.${i.depName}\`: ${fromLabel(i.declaredRange)} → ${toLabel(i.installedHighestVersion)} (\`${i.depName}@${i.installedHighestVersion}\`)`),
       '',

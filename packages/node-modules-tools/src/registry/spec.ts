@@ -22,8 +22,12 @@ export function parseNpmAlias(spec: string): { name: string, range: string } | n
     return null
   const body = spec.slice(4)
   const at = body.lastIndexOf('@')
-  if (at > 0)
-    return { name: body.slice(0, at), range: body.slice(at + 1) || '*' }
+  if (at > 0) {
+    return {
+      name: body.slice(0, at),
+      range: body.slice(at + 1) || '*',
+    }
+  }
   return { name: body, range: '*' }
 }
 
@@ -53,8 +57,12 @@ export interface ParsedInstallSpecs {
  */
 function parseSpecToken(token: string): { name: string, range: string } {
   const at = token.lastIndexOf('@')
-  if (at > 0)
-    return { name: token.slice(0, at), range: token.slice(at + 1) || '*' }
+  if (at > 0) {
+    return {
+      name: token.slice(0, at),
+      range: token.slice(at + 1) || '*',
+    }
+  }
   return { name: token, range: '*' }
 }
 
@@ -104,13 +112,19 @@ export function constructExcludeMatcher(
   const matchers = excludes.map((exclude) => {
     const hasWildcard = exclude.name.includes('*')
     const nameMatch: RegExp | string = hasWildcard
-      ? new RegExp(`^${Array.from(exclude.name).map(char => char === '*' ? '.*' : char === '.' ? '\\.' : char).join('')}$`)
+      ? new RegExp(`^${Array.from(exclude.name).map(char => char === '*'
+          ? '.*'
+          : char === '.'
+            ? '\\.'
+            : char).join('')}$`)
       : exclude.name
     return { nameMatch, range: exclude.range }
   })
 
   return (name, range) => matchers.some(({ nameMatch, range: excludeRange }) => {
-    const isNameMatch = nameMatch instanceof RegExp ? nameMatch.test(name) : name === nameMatch
+    const isNameMatch = nameMatch instanceof RegExp
+      ? nameMatch.test(name)
+      : name === nameMatch
     if (!isNameMatch)
       return false
     if (excludeRange === '*' || range === '*' || range === 'x' || !range)

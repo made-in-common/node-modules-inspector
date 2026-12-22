@@ -124,7 +124,9 @@ describe('computeMaintainerActions', () => {
     const items = computeMaintainerActions({
       packages: all,
       versions: buildVersions(all),
-      catalogs: { deps: { dep: '^1.0.0' } },
+      catalogs: {
+        deps: { dep: '^1.0.0' },
+      },
     })
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({
@@ -138,8 +140,18 @@ describe('computeMaintainerActions', () => {
   it('emits publint action when publint messages are present', () => {
     const consumer = pkg({ name: 'consumer', version: '1.0.0' })
     ;(consumer as any).resolved.publint = [
-      { type: 'error', code: 'X', message: 'm', args: {} },
-      { type: 'warning', code: 'Y', message: 'm', args: {} },
+      {
+        type: 'error',
+        code: 'X',
+        message: 'm',
+        args: {},
+      },
+      {
+        type: 'warning',
+        code: 'Y',
+        message: 'm',
+        args: {},
+      },
     ]
     const items = computeMaintainerActions({
       packages: [consumer],
@@ -161,7 +173,14 @@ describe('groupMaintainerActions', () => {
       version: '1.0.0',
       dependencies: { dep: '^1.0.0' },
     })
-    ;(consumer as any).resolved.publint = [{ type: 'error', code: 'X', message: 'm', args: {} }]
+    ;(consumer as any).resolved.publint = [
+      {
+        type: 'error',
+        code: 'X',
+        message: 'm',
+        args: {},
+      },
+    ]
     const all = [consumer, dep2]
     const items = computeMaintainerActions({
       packages: all,

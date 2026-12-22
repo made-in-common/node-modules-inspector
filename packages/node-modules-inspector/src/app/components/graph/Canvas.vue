@@ -80,11 +80,19 @@ onKeyPressed(['=', '+'], (e) => {
 const nodesRefMap = new Map<string, HTMLDivElement>()
 
 const SPACING = reactive({
-  width: computed(() => settings.value.graphRender === 'normal' ? 300 : 10),
-  height: computed(() => settings.value.graphRender === 'normal' ? 30 : 20),
-  linkOffset: computed(() => settings.value.graphRender === 'normal' ? 20 : 0),
+  width: computed(() => settings.value.graphRender === 'normal'
+    ? 300
+    : 10),
+  height: computed(() => settings.value.graphRender === 'normal'
+    ? 30
+    : 20),
+  linkOffset: computed(() => settings.value.graphRender === 'normal'
+    ? 20
+    : 0),
   margin: computed(() => 800),
-  gap: computed(() => settings.value.graphRender === 'normal' ? 150 : 100),
+  gap: computed(() => settings.value.graphRender === 'normal'
+    ? 150
+    : 100),
 })
 
 /**
@@ -95,7 +103,9 @@ const SPACING = reactive({
  */
 const SIDEPANEL_FOOTPRINT = 16 + 400
 const focusOffset = computed(() => ({
-  x: isSidepanelCollapsed.value ? 0 : SIDEPANEL_FOOTPRINT / 2,
+  x: isSidepanelCollapsed.value
+    ? 0
+    : SIDEPANEL_FOOTPRINT / 2,
 }))
 
 function calculateGraph() {
@@ -151,7 +161,9 @@ function calculateGraph() {
   }
 
   const isNormalRender = settings.value.graphRender === 'normal'
-  const minWidth = isNormalRender ? `${SPACING.width}px` : undefined
+  const minWidth = isNormalRender
+    ? `${SPACING.width}px`
+    : undefined
   const _renderNodes: RenderNode[] = []
   const _nodesMap = new Map<string, HierarchyNode<PackageNode>>()
   for (const node of _nodes) {
@@ -274,7 +286,10 @@ const additionalLinks = computed<RenderLink[]>(() => {
     const target = _nodesMap.get(dep)
     if (target) {
       const link = createLink(selected, target, id)
-      result.push({ ...link, color: getLinkColor(selected.data, target.data) })
+      result.push({
+        ...link,
+        color: getLinkColor(selected.data, target.data),
+      })
     }
   }
 
@@ -285,7 +300,10 @@ const additionalLinks = computed<RenderLink[]>(() => {
     const source = _nodesMap.get(dep)
     if (source) {
       const link = createLink(source, selected, id)
-      result.push({ ...link, color: getLinkColor(source.data, selected.data) })
+      result.push({
+        ...link,
+        color: getLinkColor(source.data, selected.data),
+      })
     }
   }
   return result
@@ -379,7 +397,13 @@ function getLinkColor(source: PackageNode, target: PackageNode) {
 
   const s = getCompareHighlight(source)
   const t = getCompareHighlight(target)
-  const key = s === t ? s : s === 'both' ? t : t === 'both' ? s : 'none'
+  const key = s === t
+    ? s
+    : s === 'both'
+      ? t
+      : t === 'both'
+        ? s
+        : 'none'
   if (key === 'a')
     return 'stroke-yellow5:30'
   if (key === 'b')
@@ -394,7 +418,9 @@ const hasPeerLinks = computed(() =>
 )
 
 function toggleRender() {
-  settings.value.graphRender = settings.value.graphRender === 'normal' ? 'dots' : 'normal'
+  settings.value.graphRender = settings.value.graphRender === 'normal'
+    ? 'dots'
+    : 'normal'
 }
 
 onMounted(() => {

@@ -16,7 +16,9 @@ for (const dir of readdirSync(base, { withFileTypes: true })) {
     const src = readFileSync(join(base, dir.name, f), 'utf8')
     const title = src.match(/title:\s*'([^']+)'/)?.[1] ?? `${dir.name}/${name}`
     const category = title.split('/')[0]
-    const exps = [...src.matchAll(/export const (\w+)/g)].map(m => m[1])
+    const exps = [
+      ...src.matchAll(/export const (\w+)/g),
+    ].map(m => m[1])
     files.push({
       dir: dir.name,
       name,

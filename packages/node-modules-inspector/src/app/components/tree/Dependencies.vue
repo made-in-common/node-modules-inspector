@@ -23,7 +23,10 @@ const props = withDefaults(defineProps<{
 const NO_CATALOG = '__no_catalog__'
 
 const seen = computed(() => {
-  return [...props.seen || [], ...props.currents?.map(i => i.spec) || []]
+  return [
+    ...props.seen || [],
+    ...props.currents?.map(i => i.spec) || [],
+  ]
 })
 
 const tree = computed(() => {
@@ -76,7 +79,11 @@ const groups = computed(() => {
   const keys = Array.from(map.keys())
   keys.sort((a, b) => {
     if (mode === 'catalog') {
-      const order = (k: string) => k === NO_CATALOG ? 2 : k === 'catalog:default' ? 1 : 0
+      const order = (k: string) => k === NO_CATALOG
+        ? 2
+        : k === 'catalog:default'
+          ? 1
+          : 0
       const oa = order(a)
       const ob = order(b)
       if (oa !== ob)
@@ -96,8 +103,11 @@ const groups = computed(() => {
 })
 
 function getGroupLabel(key: string): string {
-  if (props.groupBy === 'catalog')
-    return key === NO_CATALOG ? 'No catalog' : key
+  if (props.groupBy === 'catalog') {
+    return key === NO_CATALOG
+      ? 'No catalog'
+      : key
+  }
   return key.toUpperCase()
 }
 </script>

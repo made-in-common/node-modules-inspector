@@ -70,7 +70,9 @@ export function analyzePackageModuleType(pkgJson: PackageJson): PackageModuleTyp
     return 'dts'
 
   // Ensure main is a string (can be false in some packages)
-  const main = typeof pkgJson.main === 'string' ? pkgJson.main : undefined
+  const main = typeof pkgJson.main === 'string'
+    ? pkgJson.main
+    : undefined
 
   // Native binary packages (e.g. @oxc-parser/binding-linux-x64-gnu)
   if (main?.endsWith('.node'))

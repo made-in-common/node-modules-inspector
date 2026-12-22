@@ -59,7 +59,9 @@ interface ProjectManifestMinimal {
 }
 
 const NODE_MODULES_SEGMENT = '/node_modules'
-const DEFAULT_VIRTUAL_STORE_DIR_MAX_LENGTH = process.platform === 'win32' ? 60 : 120
+const DEFAULT_VIRTUAL_STORE_DIR_MAX_LENGTH = process.platform === 'win32'
+  ? 60
+  : 120
 
 /**
  * Resolve the `node_modules` directory where the alias symlinks for a
@@ -104,8 +106,12 @@ export function resolvePnpmRootFromDisk(options: ListPackageDependenciesOptions)
 export async function readPnpmModulesYaml(root: string): Promise<PnpmModulesManifest | null> {
   try {
     const raw = await fs.promises.readFile(join(root, 'node_modules', '.modules.yaml'), 'utf-8')
-    const parsed = raw.trimStart().startsWith('{') ? JSON.parse(raw) : yamlLoad(raw)
-    return parsed && typeof parsed === 'object' ? parsed as PnpmModulesManifest : null
+    const parsed = raw.trimStart().startsWith('{')
+      ? JSON.parse(raw)
+      : yamlLoad(raw)
+    return parsed && typeof parsed === 'object'
+      ? parsed as PnpmModulesManifest
+      : null
   }
   catch {
     return null
@@ -118,7 +124,9 @@ export async function readPnpmWorkspaceYaml(root: string): Promise<PnpmWorkspace
     return null
   try {
     const parsed = yamlLoad(await fs.promises.readFile(filepath, 'utf-8'))
-    return parsed && typeof parsed === 'object' ? parsed as PnpmWorkspaceConfig : null
+    return parsed && typeof parsed === 'object'
+      ? parsed as PnpmWorkspaceConfig
+      : null
   }
   catch {
     return null
@@ -134,7 +142,9 @@ function extractPnpmVersion(packageManager: unknown): string | undefined {
 async function readPackageJson(dir: string): Promise<ProjectManifestMinimal | null> {
   try {
     const parsed = JSON.parse(await fs.promises.readFile(join(dir, 'package.json'), 'utf-8'))
-    return parsed && typeof parsed === 'object' ? parsed as ProjectManifestMinimal : null
+    return parsed && typeof parsed === 'object'
+      ? parsed as ProjectManifestMinimal
+      : null
   }
   catch {
     return null
@@ -172,8 +182,12 @@ function indexOfDepPathSuffix(depPath: string): { peersIndex: number, patchHashI
       open++
     }
     else if (!open) {
-      if (depPath.slice(i + 1).startsWith('(patch_hash='))
-        return { patchHashIndex: i + 1, peersIndex: depPath.indexOf('(', i + 2) }
+      if (depPath.slice(i + 1).startsWith('(patch_hash=')) {
+        return {
+          patchHashIndex: i + 1,
+          peersIndex: depPath.indexOf('(', i + 2),
+        }
+      }
       return { patchHashIndex: -1, peersIndex: i + 1 }
     }
   }
@@ -210,7 +224,9 @@ export function parseDepPathNameVersion(
   depPath: string,
   pkgMeta?: PnpmLockfilePackage,
 ): { name: string, version: string } {
-  const normalized = depPath[0] === '/' ? depPath.slice(1) : depPath
+  const normalized = depPath[0] === '/'
+    ? depPath.slice(1)
+    : depPath
   const sepIndex = normalized.indexOf('@', 1)
   if (sepIndex === -1) {
     return {
@@ -231,7 +247,9 @@ export function depPathToFilename(
 ): string {
   const unescaped = depPath.startsWith('file:')
     ? depPath.replace(':', '+')
-    : (depPath[0] === '/' ? depPath.slice(1) : depPath)
+    : (depPath[0] === '/'
+        ? depPath.slice(1)
+        : depPath)
   let filename = unescaped.replace(/[\\/:*?"<>|#]/g, '+')
   if (filename.includes('(')) {
     filename = filename
@@ -249,7 +267,9 @@ function parsePnpmLockfileYaml(raw: string): PnpmLockfileData | null {
   const isMultiDoc = raw.startsWith('---') || raw.includes('\n---')
   if (!isMultiDoc) {
     const parsed = yamlLoad(raw)
-    return parsed && typeof parsed === 'object' ? parsed as PnpmLockfileData : null
+    return parsed && typeof parsed === 'object'
+      ? parsed as PnpmLockfileData
+      : null
   }
   // pnpm v12+ writes multi-document lockfiles where document 0 holds
   // packageManagerDependencies and the final document holds project importers.
@@ -277,17 +297,25 @@ function parsePnpmLockfileYaml(raw: string): PnpmLockfileData | null {
 }
 
 function extractImporterRef(entry: PnpmImporterDep | undefined): string | undefined {
-  return typeof entry === 'string' ? entry : entry?.version
+  return typeof entry === 'string'
+    ? entry
+    : entry?.version
 }
 
 function lexCompare(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0
+  return a < b
+    ? -1
+    : a > b
+      ? 1
+      : 0
 }
 
 function resolveVirtualStoreDir(modulesDir: string, modulesManifest: PnpmModulesManifest | null): string | null {
   const raw = modulesManifest?.virtualStoreDir
   const candidate = raw
-    ? (isAbsolute(raw) ? normalize(raw) : join(modulesDir, raw))
+    ? (isAbsolute(raw)
+        ? normalize(raw)
+        : join(modulesDir, raw))
     : join(modulesDir, '.pnpm')
   const normalizedModulesDir = normalize(modulesDir)
   // Global virtual store lives outside the project's node_modules — fall back to CLI.
@@ -384,7 +412,9 @@ export async function tryListPnpmDependenciesFromLockfile(
   }
   else {
     const rel = normalize(relative(root, options.cwd))
-    const importerId = (!rel || rel === '.') ? '.' : rel
+    const importerId = (!rel || rel === '.')
+      ? '.'
+      : rel
     if (!importers[importerId])
       return null
     selectedImporterIds = [importerId]
@@ -396,12 +426,17 @@ export async function tryListPnpmDependenciesFromLockfile(
   const workspaceByPath = new Map<string, PackageNodeRaw>()
   const importerPathToId = new Map<string, string>()
 
-  for (const importerId of Object.keys(importers))
-    importerPathToId.set(normalize(importerId === '.' ? root : join(root, importerId)), importerId)
+  for (const importerId of Object.keys(importers)) {
+    importerPathToId.set(normalize(importerId === '.'
+      ? root
+      : join(root, importerId)), importerId)
+  }
 
   const rawWorkspaceEntries = await Promise.all(selectedImporterIds.map(async (importerId) => {
     const importer = importers[importerId]
-    const importerPath = normalize(importerId === '.' ? root : join(root, importerId))
+    const importerPath = normalize(importerId === '.'
+      ? root
+      : join(root, importerId))
     if (!importer || !fs.existsSync(importerPath))
       return null
     const manifest = await readPackageJson(importerPath)
@@ -411,7 +446,9 @@ export async function tryListPnpmDependenciesFromLockfile(
       if (relPath === '.')
         relPath = ''
       const suffix = relPath.toLowerCase().replace(/[^a-z0-9-]+/g, '_').slice(0, 20)
-      name = suffix ? `#workspace-${suffix}` : '#workspace-root'
+      name = suffix
+        ? `#workspace-${suffix}`
+        : '#workspace-root'
     }
     const version = manifest?.version || '0.0.0'
     const node: PackageNodeRaw = {
@@ -435,6 +472,38 @@ export async function tryListPnpmDependenciesFromLockfile(
     workspaceEntries.push(entry)
     packages.set(entry.node.spec, entry.node)
     workspaceByPath.set(entry.node.filepath, entry.node)
+  }
+
+  // Match `pnpm ls --recursive` topological workspace order (dependencies before
+  // dependents) so shared packages expanded across workspaces receive the same
+  // initial cluster/snapshot order as the CLI path.
+  if (workspaceEntries.length > 1) {
+    const entryByPath = new Map(workspaceEntries.map(e => [e.node.filepath, e]))
+    const visited = new Set<string>()
+    const sorted: typeof workspaceEntries = []
+    const visit = (entry: typeof workspaceEntries[number]) => {
+      const fp = entry.node.filepath
+      if (visited.has(fp))
+        return
+      visited.add(fp)
+      for (const map of [entry.importer.dependencies, entry.importer.devDependencies, entry.importer.optionalDependencies]) {
+        if (!map)
+          continue
+        for (const dep of Object.values(map)) {
+          const ref = extractImporterRef(dep)
+          if (ref && ref.startsWith('link:')) {
+            const target = entryByPath.get(normalize(join(fp, ref.slice(5))))
+            if (target)
+              visit(target)
+          }
+        }
+      }
+      sorted.push(entry)
+    }
+    for (const entry of workspaceEntries)
+      visit(entry)
+    workspaceEntries.length = 0
+    workspaceEntries.push(...sorted)
   }
 
   const useVirtualStore = !isHoisted && fs.existsSync(virtualStoreDir)
@@ -545,7 +614,9 @@ export async function tryListPnpmDependenciesFromLockfile(
     const node: PackageNodeRaw = packages.get(spec) || {
       spec,
       name: aliasName,
-      resolvedName: aliasName !== realName ? realName : undefined,
+      resolvedName: aliasName !== realName
+        ? realName
+        : undefined,
       version,
       filepath: aliasFilepath || rawPath,
       dependencies: new Set(),
@@ -562,7 +633,10 @@ export async function tryListPnpmDependenciesFromLockfile(
       expandedSpecs.add(node.spec)
       const snapshot = getSnapshot(depPath)
       const mergedDeps = snapshot?.dependencies && snapshot?.optionalDependencies
-        ? { ...snapshot.dependencies, ...snapshot.optionalDependencies }
+        ? {
+            ...snapshot.dependencies,
+            ...snapshot.optionalDependencies,
+          }
         : (snapshot?.dependencies ?? snapshot?.optionalDependencies)
       if (mergedDeps) {
         const childNmDir = resolveDependenciesNodeModulesDir(rawPath)

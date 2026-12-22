@@ -156,7 +156,9 @@ function resolvePackageFilepath(root: string, key: string) {
 }
 
 function composeChildKey(parent: string, dependency: string) {
-  return parent ? `${parent}/${dependency}` : dependency
+  return parent
+    ? `${parent}/${dependency}`
+    : dependency
 }
 
 function withCluster(clusters: ClusterIterable, cluster: string): Set<string> {
@@ -306,7 +308,11 @@ export async function listPackageDependencies(
       if (path === '.')
         path = ''
       const suffix = path.toLowerCase().replace(/[^a-z0-9-]+/g, '_').slice(0, 20)
-      name = suffix ? `#workspace-${suffix}` : (index === 0 ? '#workspace-root' : `#workspace-${index + 1}`)
+      name = suffix
+        ? `#workspace-${suffix}`
+        : (index === 0
+            ? '#workspace-root'
+            : `#workspace-${index + 1}`)
     }
 
     const packageJsonPath = join(workspaceRoot, 'package.json')
@@ -351,9 +357,18 @@ export async function listPackageDependencies(
 
   for (const { workspace, node } of workspacePackages) {
     const depGroups: Array<{ entries: Record<string, string> | undefined, clusters: ClusterIterable }> = [
-      { entries: workspace.dependencies, clusters: [CLUSTER_DEP_PROD] },
-      { entries: workspace.devDependencies, clusters: [CLUSTER_DEP_DEV] },
-      { entries: workspace.optionalDependencies, clusters: [CLUSTER_DEP_OPTIONAL] },
+      {
+        entries: workspace.dependencies,
+        clusters: [CLUSTER_DEP_PROD],
+      },
+      {
+        entries: workspace.devDependencies,
+        clusters: [CLUSTER_DEP_DEV],
+      },
+      {
+        entries: workspace.optionalDependencies,
+        clusters: [CLUSTER_DEP_OPTIONAL],
+      },
     ]
 
     for (const { entries, clusters } of depGroups) {

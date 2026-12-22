@@ -154,10 +154,16 @@ describe('pnpm direct lockfile fast path', () => {
     }
 
     // Verify npm: aliases are preserved with resolvedName & alias symlink filepath
+    const nuxtNode0 = Array.from(fast0.packages.values()).find(p => p.name === 'nuxt')
+    expect(nuxtNode0).toBeDefined()
+    expect(nuxtNode0!.resolvedName).toBe('nuxt-nightly')
+    expect(nuxtNode0!.filepath).toBe(join(REPO_ROOT, 'node_modules/nuxt'))
+
     const nuxtNode = Array.from(fastFull.packages.values()).find(p => p.name === 'nuxt')
     expect(nuxtNode).toBeDefined()
     expect(nuxtNode!.resolvedName).toBe('nuxt-nightly')
-    expect(nuxtNode!.filepath).toBe(join(REPO_ROOT, 'node_modules/nuxt'))
+    expect(nuxtNode!.filepath).toBe(cliFull.get(nuxtNode!.spec)!.filepath)
+    expect(nuxtNode!.filepath.endsWith('/node_modules/nuxt')).toBe(true)
   })
 
   it('supports lockfile v6, multi-doc v9, hoisted layout, aliases, workspaces, and optional deps', async () => {

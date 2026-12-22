@@ -46,8 +46,12 @@ async function getVulnerabilitiesBatch(dependencies: string[]): Promise<Vulnerab
 
   for (const dependency of dependencies) {
     const versionIndex = dependency.indexOf('@', 1)
-    const name = versionIndex > 0 ? dependency.slice(0, versionIndex) : ''
-    const version = versionIndex > 0 ? dependency.slice(versionIndex + 1) : ''
+    const name = versionIndex > 0
+      ? dependency.slice(0, versionIndex)
+      : ''
+    const version = versionIndex > 0
+      ? dependency.slice(versionIndex + 1)
+      : ''
     if (!name || !version) {
       dependencyInfo.push(null)
       continue
@@ -156,7 +160,9 @@ async function fetchBatch(
           return
         }
         failedSpecs.delete(spec)
-        await Promise.allSettled([onResult(spec, results[0] ?? null)])
+        await Promise.allSettled([
+          onResult(spec, results[0] ?? null),
+        ])
       })),
     )
   }

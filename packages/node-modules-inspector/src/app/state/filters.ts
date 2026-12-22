@@ -35,9 +35,15 @@ const state = reactive<FilterOptions>(filtersDefault.value)
 const searchDebounced = useDebounce(computed(() => state.search), 200)
 const searchParsed = computed(() => parseSearch(searchDebounced.value))
 
-const filtersExclude = computed(() => state.excludes?.length ? constructPackageFilters(state.excludes, 'some') : () => false)
-const filtersFocus = computed(() => state.focus?.length ? constructPackageFilters(state.focus, 'some') : () => false)
-const filtersWhy = computed(() => state.why?.length ? constructPackageFilters(state.why, 'some') : () => false)
+const filtersExclude = computed(() => state.excludes?.length
+  ? constructPackageFilters(state.excludes, 'some')
+  : () => false)
+const filtersFocus = computed(() => state.focus?.length
+  ? constructPackageFilters(state.focus, 'some')
+  : () => false)
+const filtersWhy = computed(() => state.why?.length
+  ? constructPackageFilters(state.why, 'some')
+  : () => false)
 
 export function filtersExcludePredicate(pkg: PackageNode) {
   if (state.excludeDts && pkg.resolved.module === 'dts')
@@ -67,7 +73,9 @@ export const filterSelectPredicate = computed(() => {
   }
 
   if (state.depths?.length) {
-    const depths = state.depths.map(i => typeof i === 'string' ? Number.parseInt(i) : i)
+    const depths = state.depths.map(i => typeof i === 'string'
+      ? Number.parseInt(i)
+      : i)
     predicates.push((pkg) => {
       if (pkg.depth === undefined)
         return false
@@ -87,7 +95,9 @@ export const filterSelectPredicate = computed(() => {
 
   if (state.clusters) {
     predicates.push((pkg) => {
-      return (state.clusters || [])[state.clustersMode === 'or' ? 'some' : 'every'](c => pkg.flatClusters.has(c))
+      return (state.clusters || [])[state.clustersMode === 'or'
+        ? 'some'
+        : 'every'](c => pkg.flatClusters.has(c))
     })
   }
 
@@ -124,8 +134,11 @@ export const filterSelectPredicate = computed(() => {
         if (!authors)
           return false
         for (const re of parsed.author) {
-          if (authors.some(a => a.type === 'github' ? re.test(a.github) : re.test(a.name)))
+          if (authors.some(a => a.type === 'github'
+            ? re.test(a.github)
+            : re.test(a.name))) {
             return true
+          }
         }
         return false
       }

@@ -154,7 +154,9 @@ describe('npm lockfile fast path', () => {
       }
 
       const leafTgz = makePkg('leaf-pkg', '1.0.0')
-      const prodTgz = makePkg('prod-pkg', '1.2.0', { dependencies: { 'leaf-pkg': `file:${leafTgz}` } })
+      const prodTgz = makePkg('prod-pkg', '1.2.0', {
+        dependencies: { 'leaf-pkg': `file:${leafTgz}` },
+      })
       const devTgz = makePkg('dev-pkg', '2.0.0')
 
       fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({

@@ -14,8 +14,15 @@ describe('formatMaintainers', () => {
   it('renders dep-upgrade + publint groups', () => {
     const groups: MaintainersGroupDto[] = [
       {
-        consumer: { spec: 'rollup-plugin-esbuild@6.2.1', name: 'rollup-plugin-esbuild', version: '6.2.1', depth: 1 },
-        authors: [{ type: 'github', github: 'egoist', avatar: 'https://avatars.githubusercontent.com/egoist' }],
+        consumer: {
+          spec: 'rollup-plugin-esbuild@6.2.1',
+          name: 'rollup-plugin-esbuild',
+          version: '6.2.1',
+          depth: 1,
+        },
+        authors: [
+          { type: 'github', github: 'egoist', avatar: 'https://avatars.githubusercontent.com/egoist' },
+        ],
         items: [
           {
             kind: 'publint',
@@ -39,8 +46,15 @@ describe('formatMaintainers', () => {
         latestReleasedAt: 0,
       },
       {
-        consumer: { spec: 'eslint@10.4.0', name: 'eslint', version: '10.4.0', depth: 1 },
-        authors: [{ type: 'github', github: 'eslint', avatar: 'https://avatars.githubusercontent.com/eslint' }],
+        consumer: {
+          spec: 'eslint@10.4.0',
+          name: 'eslint',
+          version: '10.4.0',
+          depth: 1,
+        },
+        authors: [
+          { type: 'github', github: 'eslint', avatar: 'https://avatars.githubusercontent.com/eslint' },
+        ],
         items: [
           {
             kind: 'dep-upgrade',

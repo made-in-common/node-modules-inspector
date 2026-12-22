@@ -32,7 +32,10 @@ function createModuleTypeRef(name: PackageModuleType) {
 }
 
 const moduleTypes = Object.fromEntries(
-  MODULE_TYPES_FULL_SELECT.map(x => [x, createModuleTypeRef(x)] as const),
+  MODULE_TYPES_FULL_SELECT.map(x => [
+    x,
+    createModuleTypeRef(x),
+  ] as const),
 ) as Record<PackageModuleType, WritableComputedRef<boolean>>
 </script>
 

@@ -20,7 +20,12 @@ const props = withDefaults(
 )
 
 // Same green/teal/blue/gray ramp as the badge, best first.
-const SCORE_COLORS = ['badge-color-gray', 'badge-color-blue', 'badge-color-teal', 'badge-color-green']
+const SCORE_COLORS = [
+  'badge-color-gray',
+  'badge-color-blue',
+  'badge-color-teal',
+  'badge-color-green',
+]
 
 const nodes = computed(() => {
   const pkgs = props.pkg

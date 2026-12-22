@@ -76,7 +76,9 @@ function unwrapPatchLocator(locator: string): string | undefined {
   if (!reference.startsWith('patch:'))
     return undefined
   const hashIndex = reference.indexOf('#')
-  const encoded = hashIndex >= 0 ? reference.slice(6, hashIndex) : reference.slice(6)
+  const encoded = hashIndex >= 0
+    ? reference.slice(6, hashIndex)
+    : reference.slice(6)
   try {
     return normalizeLocator(decodeURIComponent(encoded))
   }
@@ -90,7 +92,9 @@ function lookupLocator<T>(map: Map<string, T>, locator: string): T | undefined {
   if (direct !== undefined)
     return direct
   const unpatched = unwrapPatchLocator(locator)
-  return unpatched ? map.get(unpatched) : undefined
+  return unpatched
+    ? map.get(unpatched)
+    : undefined
 }
 
 function isWorkspaceLocator(locator: string) {
@@ -99,7 +103,10 @@ function isWorkspaceLocator(locator: string) {
 
 async function getYarnVersion(options: ListPackageDependenciesOptions) {
   try {
-    const raw = await x('yarn', ['--version'], { throwOnError: true, nodeOptions: { cwd: options.cwd } })
+    const raw = await x('yarn', ['--version'], {
+      throwOnError: true,
+      nodeOptions: { cwd: options.cwd },
+    })
     return raw.stdout.trim()
   }
   catch (err) {
@@ -139,7 +146,10 @@ async function getDependenciesList(options: ListPackageDependenciesOptions): Pro
     args.push('--all')
   args.push('--recursive', '--json')
 
-  const raw = await x('yarn', args, { throwOnError: true, nodeOptions: { cwd: options.cwd } })
+  const raw = await x('yarn', args, {
+    throwOnError: true,
+    nodeOptions: { cwd: options.cwd },
+  })
   return raw.stdout
     .trim()
     .split('\n')
@@ -273,7 +283,9 @@ export async function listPackageDependencies(
     const realName = getLocatorParts(raw.value).name
     const isAlias = !workspace && !!aliasName && aliasName !== realName
     const filepath = resolveInstallFilepath(installLocations, locator, isAlias ? aliasName : undefined)
-    const manifest = filepath ? manifestsByFilepath.get(filepath) : undefined
+    const manifest = filepath
+      ? manifestsByFilepath.get(filepath)
+      : undefined
 
     let name = isAlias ? aliasName! : realName
     if (workspace) {
@@ -285,7 +297,9 @@ export async function listPackageDependencies(
         if (path === '.')
           path = ''
         const suffix = path.toLowerCase().replace(/[^a-z0-9-]+/g, '_').slice(0, 20)
-        name = suffix ? `#workspace-${suffix}` : '#workspace-root'
+        name = suffix
+          ? `#workspace-${suffix}`
+          : '#workspace-root'
       }
     }
 
@@ -334,7 +348,9 @@ export async function listPackageDependencies(
       return node
     visitedMinLevel.set(visitKey, level)
 
-    const manifest = node.filepath ? manifestsByFilepath.get(node.filepath) : undefined
+    const manifest = node.filepath
+      ? manifestsByFilepath.get(node.filepath)
+      : undefined
     for (const dependency of raw.children.Dependencies || []) {
       const locator = normalizeLocator(dependency.locator)
       const child = lookupLocator(itemsByLocator, locator)

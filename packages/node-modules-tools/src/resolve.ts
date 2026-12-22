@@ -70,7 +70,9 @@ function detectLicenseFromFile(dir: string): string | undefined {
 
 function nameFromSpec(spec: string): string {
   const atIndex = spec.lastIndexOf('@')
-  return atIndex > 0 ? spec.slice(0, atIndex) : spec
+  return atIndex > 0
+    ? spec.slice(0, atIndex)
+    : spec
 }
 
 /**

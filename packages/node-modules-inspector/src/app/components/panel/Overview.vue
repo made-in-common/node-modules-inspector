@@ -39,7 +39,9 @@ const licensesCount = computed(() => {
 })
 
 const mins10 = 10 * 60 * 1000
-const timepassed = computed(() => rawPayload.value?.timestamp ? Date.now() - rawPayload.value.timestamp : 0)
+const timepassed = computed(() => rawPayload.value?.timestamp
+  ? Date.now() - rawPayload.value.timestamp
+  : 0)
 </script>
 
 <template>

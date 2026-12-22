@@ -32,7 +32,9 @@ export function depPathToDirName(depPath: string): string {
   if (!name.includes('('))
     return name
 
-  const flat = name.endsWith(')') ? name.slice(0, -1) : name
+  const flat = name.endsWith(')')
+    ? name.slice(0, -1)
+    : name
   return flat.replace(/\)\(/g, '_').replace(/[()]/g, '_')
 }
 
@@ -98,7 +100,9 @@ export function createVirtualStoreResolver(
 
     for (const storeName of virtualStoreDirs) {
       const match = matchInStore(storeName, name, dirName)
-        || (baseDirName ? matchInStore(storeName, name, baseDirName) : undefined)
+        || (baseDirName
+          ? matchInStore(storeName, name, baseDirName)
+          : undefined)
       if (match)
         return match
     }

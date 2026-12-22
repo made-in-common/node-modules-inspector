@@ -41,7 +41,10 @@ async function bootDevframeServer() {
       jsonSerializableMethods.push(def.name)
   }
 
-  return { ...instance.connectionMeta(), jsonSerializableMethods }
+  return {
+    ...instance.connectionMeta(),
+    jsonSerializableMethods,
+  }
 }
 
 function getServer() {

@@ -5,12 +5,23 @@ import { normalizePkgAuthors, normalizePkgLicense, normalizePkgSideEffects, pars
 describe('normalize', () => {
   describe('normalizePkgLicense', () => {
     it('should parse legacy object format', () => {
-      expect(normalizePkgLicense({ license: { type: 'MIT', url: 'dontcare' } } as unknown as PackageJson)).toMatchInlineSnapshot(`"MIT"`)
+      expect(normalizePkgLicense({
+        license: { type: 'MIT', url: 'dontcare' },
+      } as unknown as PackageJson)).toMatchInlineSnapshot(`"MIT"`)
     })
     it('should parse legacy array format', () => {
       expect(normalizePkgLicense({ licenses: [] } as unknown as PackageJson)).toMatchInlineSnapshot(`undefined`)
-      expect(normalizePkgLicense({ licenses: [{ type: 'MIT', url: 'dontcare' }] } as unknown as PackageJson)).toMatchInlineSnapshot(`"MIT"`)
-      expect(normalizePkgLicense({ licenses: [{ type: 'MIT', url: 'dontcare' }, { type: 'ISC', url: 'dontcare' }] } as unknown as PackageJson)).toMatchInlineSnapshot(`"(MIT OR ISC)"`)
+      expect(normalizePkgLicense({
+        licenses: [
+          { type: 'MIT', url: 'dontcare' },
+        ],
+      } as unknown as PackageJson)).toMatchInlineSnapshot(`"MIT"`)
+      expect(normalizePkgLicense({
+        licenses: [
+          { type: 'MIT', url: 'dontcare' },
+          { type: 'ISC', url: 'dontcare' },
+        ],
+      } as unknown as PackageJson)).toMatchInlineSnapshot(`"(MIT OR ISC)"`)
     })
   })
 
@@ -184,12 +195,24 @@ describe('normalize', () => {
     })
     it('trims, filters, and deduplicates file pattern arrays', () => {
       expect(normalizePkgSideEffects({
-        sideEffects: [' *.css ', './polyfill.js', '*.css', '', '   ', 123, null],
+        sideEffects: [
+          ' *.css ',
+          './polyfill.js',
+          '*.css',
+          '',
+          '   ',
+          123,
+          null,
+        ],
       } as unknown as PackageJson)).toEqual(['*.css', './polyfill.js'])
     })
     it('returns undefined for arrays with only invalid or blank entries', () => {
-      expect(normalizePkgSideEffects({ sideEffects: ['', '   '] } as unknown as PackageJson)).toBeUndefined()
-      expect(normalizePkgSideEffects({ sideEffects: [123, null, {}] } as unknown as PackageJson)).toBeUndefined()
+      expect(normalizePkgSideEffects({
+        sideEffects: ['', '   '],
+      } as unknown as PackageJson)).toBeUndefined()
+      expect(normalizePkgSideEffects({
+        sideEffects: [123, null, {}],
+      } as unknown as PackageJson)).toBeUndefined()
     })
     it('returns undefined for invalid non-boolean non-array values', () => {
       expect(normalizePkgSideEffects({ sideEffects: 'false' } as unknown as PackageJson)).toBeUndefined()

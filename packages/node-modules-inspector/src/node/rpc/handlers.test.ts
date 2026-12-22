@@ -82,8 +82,12 @@ describe('createInspectorRpcHandlers batched cache & options', () => {
     const metaDir = join(dir, 'npm-meta')
     const latestDir = join(dir, 'npm-meta-latest')
 
-    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverFs({ base: metaDir }) })
-    const storageNpmMetaLatest = createStorage<NpmMetaLatest>({ driver: driverFs({ base: latestDir }) })
+    const storageNpmMeta = createStorage<NpmMeta>({
+      driver: driverFs({ base: metaDir }),
+    })
+    const storageNpmMetaLatest = createStorage<NpmMetaLatest>({
+      driver: driverFs({ base: latestDir }),
+    })
 
     const specs = ['@types/node@22.0.0', 'lodash@4.17.21', 'pathe@2.0.0']
     const future = Date.now() + 86400_000
@@ -142,8 +146,12 @@ describe('createInspectorRpcHandlers batched cache & options', () => {
     const metaDir = join(dir, 'npm-meta')
     const latestDir = join(dir, 'npm-meta-latest')
 
-    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverFs({ base: metaDir }) })
-    const storageNpmMetaLatest = createStorage<NpmMetaLatest>({ driver: driverFs({ base: latestDir }) })
+    const storageNpmMeta = createStorage<NpmMeta>({
+      driver: driverFs({ base: metaDir }),
+    })
+    const storageNpmMetaLatest = createStorage<NpmMetaLatest>({
+      driver: driverFs({ base: latestDir }),
+    })
 
     // Create directory & write corrupt JSON directly into index file
     await storageNpmMeta.setItem('__placeholder__', { publishedAt: 1 })
@@ -169,8 +177,12 @@ describe('createInspectorRpcHandlers batched cache & options', () => {
   })
 
   it('respects fetchNpmMeta and fetchNpmMetaLatest narrowing flags in build mode', async () => {
-    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverMemory() })
-    const storageNpmMetaLatest = createStorage<NpmMetaLatest>({ driver: driverMemory() })
+    const storageNpmMeta = createStorage<NpmMeta>({
+      driver: driverMemory(),
+    })
+    const storageNpmMetaLatest = createStorage<NpmMetaLatest>({
+      driver: driverMemory(),
+    })
 
     listPackageDependenciesMock.mockResolvedValue({
       root: '/tmp',
@@ -198,8 +210,12 @@ describe('createInspectorRpcHandlers batched cache & options', () => {
   })
 
   it('waits for pending flush, restores dirty keys on write failure, and preserves other instances keys on flush', async () => {
-    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverMemory() })
-    const storageNpmMetaLatest = createStorage<NpmMetaLatest>({ driver: driverMemory() })
+    const storageNpmMeta = createStorage<NpmMeta>({
+      driver: driverMemory(),
+    })
+    const storageNpmMetaLatest = createStorage<NpmMetaLatest>({
+      driver: driverMemory(),
+    })
 
     // Seed initial index with one entry
     await storageNpmMeta.setItem('__cache-index__.json', {

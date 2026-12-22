@@ -17,7 +17,12 @@ function pkg(input: PkgInput): PackageNode {
     workspace: input.workspace,
     resolved: {
       installSize: input.bytes != null
-        ? { bytes: input.bytes, categories: { js: { bytes: input.bytes, count: 1 } } }
+        ? {
+            bytes: input.bytes,
+            categories: {
+              js: { bytes: input.bytes, count: 1 },
+            },
+          }
         : undefined,
     },
   } as unknown as PackageNode
@@ -44,7 +49,12 @@ describe('computeInstallSizes', () => {
   it('excludes workspace packages by default', () => {
     const result = computeInstallSizes([
       pkg({ name: 'a', version: '1.0.0', bytes: 100 }),
-      pkg({ name: 'ws', version: '1.0.0', bytes: 100, workspace: true }),
+      pkg({
+        name: 'ws',
+        version: '1.0.0',
+        bytes: 100,
+        workspace: true,
+      }),
     ])
     expect(result.map(e => e.name)).toEqual(['a'])
   })
@@ -52,7 +62,12 @@ describe('computeInstallSizes', () => {
   it('includes workspace packages when includeWorkspace=true', () => {
     const result = computeInstallSizes([
       pkg({ name: 'a', version: '1.0.0', bytes: 100 }),
-      pkg({ name: 'ws', version: '1.0.0', bytes: 100, workspace: true }),
+      pkg({
+        name: 'ws',
+        version: '1.0.0',
+        bytes: 100,
+        workspace: true,
+      }),
     ], { includeWorkspace: true })
     expect(result.map(e => e.name).sort()).toEqual(['a', 'ws'])
   })

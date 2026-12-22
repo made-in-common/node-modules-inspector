@@ -96,7 +96,9 @@ export async function resolveRegistryDependencies(
         name,
         spec: range,
         dependent,
-        message: `Failed to fetch metadata for "${name}": ${err instanceof Error ? err.message : String(err)}`,
+        message: `Failed to fetch metadata for "${name}": ${err instanceof Error
+          ? err.message
+          : String(err)}`,
       })
       return null
     }
@@ -222,7 +224,12 @@ export async function resolveRegistryDependencies(
         continue
       if (isExcluded(peerName, peerRange))
         continue
-      peerTasks.push({ dependentNode: node, name: peerName, range: peerRange, depth })
+      peerTasks.push({
+        dependentNode: node,
+        name: peerName,
+        range: peerRange,
+        depth,
+      })
     }
 
     await Promise.all(tasks)
@@ -234,7 +241,9 @@ export async function resolveRegistryDependencies(
    */
   async function resolvePeer(task: PeerTask): Promise<void> {
     const { dependentNode, name, range, depth } = task
-    const existing = [...versionsByName.get(name) || []]
+    const existing = [
+      ...versionsByName.get(name) || [],
+    ]
       .filter(v => satisfies(v, range))
       .sort(compare)
 
@@ -302,7 +311,9 @@ export async function resolveRegistryDependencies(
 
   // ---- Phase 2: fetch full manifests for display metadata ----
 
-  const nodes = [...base.packages.values()] as PackageNode[]
+  const nodes = [
+    ...base.packages.values(),
+  ] as PackageNode[]
   let manifestCount = 0
   const manifestTotal = nodes.length
 
@@ -330,7 +341,9 @@ export async function resolveRegistryDependencies(
           type: 'fetch-error',
           name: node.name,
           spec: node.spec,
-          message: `Failed to fetch manifest for "${node.spec}": ${err instanceof Error ? err.message : String(err)}`,
+          message: `Failed to fetch manifest for "${node.spec}": ${err instanceof Error
+            ? err.message
+            : String(err)}`,
         })
       }
       node.resolved = {

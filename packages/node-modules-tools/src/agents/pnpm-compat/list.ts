@@ -40,7 +40,10 @@ interface PnpmCompatImporter extends PnpmCompatPackageNode {
 
 async function getVersion(config: PnpmCompatOptions, options: ListPackageDependenciesOptions) {
   try {
-    const raw = await x(config.binary, ['--version'], { throwOnError: true, nodeOptions: { cwd: options.cwd } })
+    const raw = await x(config.binary, ['--version'], {
+      throwOnError: true,
+      nodeOptions: { cwd: options.cwd },
+    })
     // `aube` prints `2.10.1 windows-x64 (...)`, `nub` prints `v0.9.6` followed by
     // a node version banner - only the leading token matters.
     const version = raw.stdout.trim().split(/\s+/)[0]?.replace(/^v/, '')
@@ -55,11 +58,16 @@ async function getVersion(config: PnpmCompatOptions, options: ListPackageDepende
 
 async function resolveRoot(config: PnpmCompatOptions, options: ListPackageDependenciesOptions) {
   try {
-    const raw = await x(config.binary, ['root'], { throwOnError: true, nodeOptions: { cwd: options.cwd } })
+    const raw = await x(config.binary, ['root'], {
+      throwOnError: true,
+      nodeOptions: { cwd: options.cwd },
+    })
     const stdout = raw.stdout.trim()
     // Both aube and nub print the `node_modules` directory, matching
     // `pnpm root` - so the project root is its parent.
-    return stdout ? dirname(stdout) : options.cwd
+    return stdout
+      ? dirname(stdout)
+      : options.cwd
   }
   catch (err) {
     console.error('Failed to resolve root directory')
@@ -100,7 +108,15 @@ async function runLsJson(
  * their workspace lookup there, so a project with its own lockfile is never
  * considered part of a workspace further up the tree.
  */
-const LOCKFILES = ['pnpm-lock.yaml', 'aube-lock.yaml', 'nub.lock', 'yarn.lock', 'package-lock.json', 'bun.lock', 'bun.lockb']
+const LOCKFILES = [
+  'pnpm-lock.yaml',
+  'aube-lock.yaml',
+  'nub.lock',
+  'yarn.lock',
+  'package-lock.json',
+  'bun.lock',
+  'bun.lockb',
+]
 
 /**
  * aube and nub only accept `ls --recursive` inside a workspace: nub exits
@@ -149,7 +165,12 @@ async function getImporters(
   root: string,
   options: ListPackageDependenciesOptions,
 ): Promise<PnpmCompatImporter[]> {
-  const baseArgs = ['ls', '--json', '--depth', String(options.depth)]
+  const baseArgs = [
+    'ls',
+    '--json',
+    '--depth',
+    String(options.depth),
+  ]
   const importers = await runLsJson(config, baseArgs, options)
 
   if (!options.monorepo || options.workspace === false)
@@ -160,7 +181,10 @@ async function getImporters(
   // the plain command keeps the root project represented either way.
   const workspaceImporters = await getWorkspaceImporters(config, root, baseArgs, options)
   const seen = new Set(importers.map(i => i.path))
-  return [...importers, ...workspaceImporters.filter(i => !seen.has(i.path))]
+  return [
+    ...importers,
+    ...workspaceImporters.filter(i => !seen.has(i.path)),
+  ]
 }
 
 async function getCatalogs(root: string, manifests: string[]): Promise<Record<string, Record<string, string>>> {
@@ -208,7 +232,11 @@ export function createListPackageDependencies(config: PnpmCompatOptions) {
         if (path === '.')
           path = ''
         const suffix = path.toLowerCase().replace(/[^a-z0-9-]+/g, '_').slice(0, 20)
-        name = suffix ? `#workspace-${suffix}` : (index === 0 ? '#workspace-root' : `#workspace-${index + 1}`)
+        name = suffix
+          ? `#workspace-${suffix}`
+          : (index === 0
+              ? '#workspace-root'
+              : `#workspace-${index + 1}`)
       }
       const version = stripPeerSuffix(pkg.version || manifest?.version || '0.0.0')
       const node: PackageNodeRaw = {

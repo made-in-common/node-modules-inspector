@@ -47,7 +47,9 @@ const depthsRefsAll = computed({
     return filters.state.depths == null || filters.state.depths.length === availableDepths.value.length
   },
   set(v) {
-    filters.state.depths = v ? null : []
+    filters.state.depths = v
+      ? null
+      : []
   },
 })
 const depthGridRows = computed(() => Math.ceil(availableDepths.value.length / 3))

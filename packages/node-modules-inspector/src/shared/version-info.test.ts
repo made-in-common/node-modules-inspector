@@ -54,15 +54,17 @@ describe('getPackagesNpmMeta', () => {
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({
-        '@vue/reactivity': [{
-          id: '1',
-          url: 'https://github.com/advisories/GHSA-vue',
-          title: 'Test advisory',
-          severity: 'moderate',
-          vulnerable_versions: '<3.6.0',
-          cwe: [],
-          cvss: {},
-        }],
+        '@vue/reactivity': [
+          {
+            id: '1',
+            url: 'https://github.com/advisories/GHSA-vue',
+            title: 'Test advisory',
+            severity: 'moderate',
+            vulnerable_versions: '<3.6.0',
+            cwe: [],
+            cvss: {},
+          },
+        ],
       }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -114,7 +116,10 @@ describe('getPackagesNpmMeta', () => {
       { name: 'lodash', version: '4.17.21', publishedAt: '2025-01-01T00:00:00.000Z' },
     ])
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
     )
 
     const result = await getPackagesNpmMeta(['lodash@4.17.21'], { storageNpmMeta })

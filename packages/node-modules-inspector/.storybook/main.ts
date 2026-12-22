@@ -11,6 +11,12 @@ const config: StorybookConfig = {
     '../src/app/components/**/*.mdx',
     '../src/app/components/**/*.stories.@(ts|js)',
   ],
+  // Overview lands first; the rest fall back to alphabetical.
+  storySorts: [
+    {
+      order: ['Overview', 'Display', 'UI'],
+    },
+  ],
   addons: ['@storybook/addon-docs'],
   framework: {
     name: '@storybook/vue3-vite',
@@ -24,9 +30,13 @@ const config: StorybookConfig = {
       // and reuse the app's UnoCSS config so tokens/fonts match the app exactly.
       plugins: [
         Vue(),
-        Unocss({ configFile: fileURLToPath(new URL('../src/uno.config.ts', import.meta.url)) }),
+        Unocss({
+          configFile: fileURLToPath(new URL('../src/uno.config.ts', import.meta.url)),
+        }),
       ],
-      optimizeDeps: { exclude: ['@antfu/design'] },
+      optimizeDeps: {
+        exclude: ['@antfu/design'],
+      },
     })
   },
 }

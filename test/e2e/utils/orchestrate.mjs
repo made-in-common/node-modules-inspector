@@ -127,7 +127,10 @@ async function startServers() {
   function start(label, cmd, args, env) {
     const child = spawn(cmd, args, {
       cwd: ROOT,
-      env: { ...process.env, ...env },
+      env: {
+        ...process.env,
+        ...env,
+      },
       stdio: 'inherit',
     })
     child.on('exit', (code) => {
@@ -144,22 +147,44 @@ async function startServers() {
   start(
     'dev',
     'node',
-    ['packages/node-modules-inspector/bin.mjs', '--port', String(PORT_DEV), '--host', '127.0.0.1', '--no-open'],
+    [
+      'packages/node-modules-inspector/bin.mjs',
+      '--port',
+      String(PORT_DEV),
+      '--host',
+      '127.0.0.1',
+      '--no-open',
+    ],
   )
   start(
     'build',
     'node',
-    [path.join(SCRIPT_DIR, 'serve.mjs'), path.relative(ROOT, FIXTURE_BUILD), String(PORT_BUILD)],
+    [
+      path.join(SCRIPT_DIR, 'serve.mjs'),
+      path.relative(ROOT, FIXTURE_BUILD),
+      String(PORT_BUILD),
+    ],
   )
   start(
     'wc',
     'node',
-    [path.join(SCRIPT_DIR, 'serve.mjs'), path.relative(ROOT, FIXTURE_WC), String(PORT_WC), '--coop-coep'],
+    [
+      path.join(SCRIPT_DIR, 'serve.mjs'),
+      path.relative(ROOT, FIXTURE_WC),
+      String(PORT_WC),
+      '--coop-coep',
+    ],
   )
   start(
     'build-subbase',
     'node',
-    [path.join(SCRIPT_DIR, 'serve.mjs'), path.relative(ROOT, FIXTURE_BUILD_SUBBASE), String(PORT_BUILD_SUBBASE), '--spa-base', '/__node-modules-inspector/'],
+    [
+      path.join(SCRIPT_DIR, 'serve.mjs'),
+      path.relative(ROOT, FIXTURE_BUILD_SUBBASE),
+      String(PORT_BUILD_SUBBASE),
+      '--spa-base',
+      '/__node-modules-inspector/',
+    ],
   )
 
   const shutdown = (signal) => {

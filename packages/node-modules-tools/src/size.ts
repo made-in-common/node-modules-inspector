@@ -76,7 +76,9 @@ function toAsciiLower(str: string): string {
       let out = str.slice(0, i)
       for (let j = i; j < str.length; j++) {
         const cj = str.charCodeAt(j)
-        out += cj >= 65 && cj <= 90 ? String.fromCharCode(cj + 32) : str[j]!
+        out += cj >= 65 && cj <= 90
+          ? String.fromCharCode(cj + 32)
+          : str[j]!
       }
       return out
     }
@@ -166,7 +168,9 @@ export function getPackageInstallSizeSync(
           type = 'test'
         }
         else if (dirCategory === 'bin') {
-          type = name.charCodeAt(0) === 46 /* . */ ? 'other' : 'bin'
+          type = name.charCodeAt(0) === 46 /* . */
+            ? 'other'
+            : 'bin'
         }
         else {
           type = guessFilenameCategory(name)
@@ -257,7 +261,9 @@ export function guessFileCategory(file: string): FileCategory {
   if (hasDotDir)
     return 'other'
 
-  const base = start === 0 ? file : file.slice(start)
+  const base = start === 0
+    ? file
+    : file.slice(start)
   if (base.charCodeAt(0) === 46 /* . */)
     return 'other'
   if (hasBinDir)

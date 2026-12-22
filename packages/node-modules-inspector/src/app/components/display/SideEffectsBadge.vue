@@ -16,8 +16,11 @@ const sideEffects = computed(() => props.pkg.resolved?.sideEffects)
 const state = computed<'free' | 'partial' | 'declared' | 'undeclared'>(() => {
   if (sideEffects.value === false)
     return 'free'
-  if (Array.isArray(sideEffects.value))
-    return sideEffects.value.length > 0 ? 'partial' : 'free'
+  if (Array.isArray(sideEffects.value)) {
+    return sideEffects.value.length > 0
+      ? 'partial'
+      : 'free'
+  }
   if (sideEffects.value === true)
     return 'declared'
   return 'undeclared'
@@ -59,7 +62,9 @@ const meta = computed(() => {
         iconClass: 'text-teal-600 dark:text-teal-400',
         badgeClass: 'badge-color-teal',
         label: `Side effects (${list.length})`,
-        description: `Side effects in ${list.length} file pattern${list.length === 1 ? '' : 's'} (other files are tree-shakeable)`,
+        description: `Side effects in ${list.length} file pattern${list.length === 1
+          ? ''
+          : 's'} (other files are tree-shakeable)`,
       }
     }
     case 'declared':

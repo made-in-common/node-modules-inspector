@@ -85,7 +85,9 @@ export function reportMaintainersRpc(handlers: InspectorRpcHandlers) {
         latestVersionOf: pkg => pkg.resolved.npmMetaLatest?.version,
       })
 
-      const limited = opts.limit && opts.limit > 0 ? groups.slice(0, opts.limit) : groups
+      const limited = opts.limit && opts.limit > 0
+        ? groups.slice(0, opts.limit)
+        : groups
       return limited.map(toMaintainersGroupDto)
     }) as any,
   })

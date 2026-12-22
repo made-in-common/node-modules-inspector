@@ -42,7 +42,11 @@ describe('formatDuplicates', () => {
 
   it('renders singular summary for one entry', () => {
     const entries: DuplicatesEntry[] = [
-      { name: 'foo', versions: ['1.0.0', '2.0.0'], specs: ['foo@1.0.0', 'foo@2.0.0'] },
+      {
+        name: 'foo',
+        versions: ['1.0.0', '2.0.0'],
+        specs: ['foo@1.0.0', 'foo@2.0.0'],
+      },
     ]
     expect(stripAnsi(formatDuplicates(entries))).toContain('1 package with multiple versions')
   })

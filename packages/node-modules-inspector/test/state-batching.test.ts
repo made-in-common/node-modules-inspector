@@ -41,10 +41,22 @@ afterEach(() => {
 describe('state/data reactive batching & deduplication', () => {
   it('triggers rawNpmMeta and rawNpmMetaLatest once per batch and deduplicates npmMetaLatestNames', async () => {
     const packages = new Map<string, PackageNode>([
-      ['foo@1.0.0', makeNode('foo@1.0.0', 'foo', '1.0.0')],
-      ['foo@2.0.0', makeNode('foo@2.0.0', 'foo', '2.0.0')],
-      ['bar@1.0.0', makeNode('bar@1.0.0', 'bar', '1.0.0')],
-      ['ws@1.0.0', makeNode('ws@1.0.0', 'ws', '1.0.0', { workspace: true })],
+      [
+        'foo@1.0.0',
+        makeNode('foo@1.0.0', 'foo', '1.0.0'),
+      ],
+      [
+        'foo@2.0.0',
+        makeNode('foo@2.0.0', 'foo', '2.0.0'),
+      ],
+      [
+        'bar@1.0.0',
+        makeNode('bar@1.0.0', 'bar', '1.0.0'),
+      ],
+      [
+        'ws@1.0.0',
+        makeNode('ws@1.0.0', 'ws', '1.0.0', { workspace: true }),
+      ],
     ])
     const payload = {
       root: '/fake',
@@ -55,13 +67,38 @@ describe('state/data reactive batching & deduplication', () => {
 
     const receivedLatestNames: string[][] = []
     const metaResult = new Map<string, NpmMeta | null>([
-      ['foo@1.0.0', { publishedAt: 1000 }],
-      ['foo@2.0.0', { publishedAt: 2000 }],
-      ['bar@1.0.0', { publishedAt: 3000 }],
+      [
+        'foo@1.0.0',
+        { publishedAt: 1000 },
+      ],
+      [
+        'foo@2.0.0',
+        { publishedAt: 2000 },
+      ],
+      [
+        'bar@1.0.0',
+        { publishedAt: 3000 },
+      ],
     ])
     const latestResult = new Map<string, NpmMetaLatest | null>([
-      ['foo', { version: '2.0.0', publishedAt: 2000, fetechedAt: 5000, vaildUntil: Date.now() + 10_000 }],
-      ['bar', { version: '1.0.0', publishedAt: 3000, fetechedAt: 5000, vaildUntil: Date.now() + 10_000 }],
+      [
+        'foo',
+        {
+          version: '2.0.0',
+          publishedAt: 2000,
+          fetechedAt: 5000,
+          vaildUntil: Date.now() + 10_000,
+        },
+      ],
+      [
+        'bar',
+        {
+          version: '1.0.0',
+          publishedAt: 3000,
+          fetechedAt: 5000,
+          vaildUntil: Date.now() + 10_000,
+        },
+      ],
     ])
 
     backend.value = {
@@ -96,7 +133,9 @@ describe('state/data reactive batching & deduplication', () => {
 
     expect(metaTriggers).toBe(1)
     expect(latestTriggers).toBe(1)
-    expect(receivedLatestNames).toEqual([['foo', 'bar']])
+    expect(receivedLatestNames).toEqual([
+      ['foo', 'bar'],
+    ])
     expect(rawNpmMeta.value.size).toBe(3)
     expect(rawNpmMetaLatest.value.size).toBe(2)
   })
@@ -104,11 +143,18 @@ describe('state/data reactive batching & deduplication', () => {
 
 describe('state/payload Set caches & getNpmMetaLatest', () => {
   it('memoizes flatDependenciesSet and flatDependentsSet and invalidates synchronously on payload change', () => {
-    const a = makeNode('a@1.0.0', 'a', '1.0.0', { flatDependencies: new Set(['b@1.0.0']) })
-    const b = makeNode('b@1.0.0', 'b', '1.0.0', { flatDependents: new Set(['a@1.0.0']) })
+    const a = makeNode('a@1.0.0', 'a', '1.0.0', {
+      flatDependencies: new Set(['b@1.0.0']),
+    })
+    const b = makeNode('b@1.0.0', 'b', '1.0.0', {
+      flatDependents: new Set(['a@1.0.0']),
+    })
     rawPayload.value = {
       root: '/fake',
-      packages: new Map([['a@1.0.0', a], ['b@1.0.0', b]]),
+      packages: new Map([
+        ['a@1.0.0', a],
+        ['b@1.0.0', b],
+      ]),
     } as unknown as NodeModulesInspectorPayload
 
     const deps1 = payloads.available.flatDependenciesSet(a)
@@ -118,10 +164,14 @@ describe('state/payload Set caches & getNpmMetaLatest', () => {
     expect(payloads.available.flatDependentsSet(b).has(a)).toBe(true)
 
     // Replace payload without b — cache must invalidate immediately
-    const a2 = makeNode('a@1.0.0', 'a', '1.0.0', { flatDependencies: new Set(['b@1.0.0']) })
+    const a2 = makeNode('a@1.0.0', 'a', '1.0.0', {
+      flatDependencies: new Set(['b@1.0.0']),
+    })
     rawPayload.value = {
       root: '/fake',
-      packages: new Map([['a@1.0.0', a2]]),
+      packages: new Map([
+        ['a@1.0.0', a2],
+      ]),
     } as unknown as NodeModulesInspectorPayload
 
     const deps2 = payloads.available.flatDependenciesSet(a2)
@@ -130,19 +180,33 @@ describe('state/payload Set caches & getNpmMetaLatest', () => {
   })
 
   it('picks the fresher NpmMetaLatest between resolved and fetched entries', () => {
-    const older: NpmMetaLatest = { version: '1.0.0', publishedAt: 100, fetechedAt: 1000, vaildUntil: 9999 }
-    const newer: NpmMetaLatest = { version: '2.0.0', publishedAt: 200, fetechedAt: 2000, vaildUntil: 9999 }
+    const older: NpmMetaLatest = {
+      version: '1.0.0',
+      publishedAt: 100,
+      fetechedAt: 1000,
+      vaildUntil: 9999,
+    }
+    const newer: NpmMetaLatest = {
+      version: '2.0.0',
+      publishedAt: 200,
+      fetechedAt: 2000,
+      vaildUntil: 9999,
+    }
     const pkg = makeNode('x@1.0.0', 'x', '1.0.0', {
       resolved: { module: 'esm', packageJson: {}, npmMetaLatest: older },
     })
     rawPayload.value = {
       root: '/fake',
-      packages: new Map([['x@1.0.0', pkg]]),
+      packages: new Map([
+        ['x@1.0.0', pkg],
+      ]),
     } as unknown as NodeModulesInspectorPayload
 
     expect(getNpmMetaLatest(pkg)).toBe(older)
 
-    rawNpmMetaLatest.value = new Map([['x', newer]])
+    rawNpmMetaLatest.value = new Map([
+      ['x', newer],
+    ])
     expect(getNpmMetaLatest(pkg)).toBe(newer)
   })
 })

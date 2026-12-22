@@ -54,7 +54,9 @@ const groupColumns = computed<MaintainerActionGroup[][]>(() => {
   const left: MaintainerActionGroup[] = []
   const right: MaintainerActionGroup[] = []
   groups.forEach((g, i) => {
-    (i % 2 === 0 ? left : right).push(g)
+    (i % 2 === 0
+      ? left
+      : right).push(g)
   })
   return [left, right]
 })

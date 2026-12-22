@@ -58,7 +58,9 @@ export async function runReport(options: RunReportOptions): Promise<void> {
   const needsNpmMeta = isMaintainers && (options.json || options.sort === 'latest')
   const needsNpmMetaLatest = isMaintainers && !!options.latestOnly
   const needsPublint = isMaintainers && options.includePublint !== false
-  const mode = (needsNpmMeta || needsNpmMetaLatest || needsPublint) ? 'build' : 'dev'
+  const mode = (needsNpmMeta || needsNpmMetaLatest || needsPublint)
+    ? 'build'
+    : 'dev'
 
   const handlers = createInspectorRpcHandlers({
     cwd: options.root,
@@ -88,7 +90,9 @@ export async function runReport(options: RunReportOptions): Promise<void> {
       minVersions: options.minVersions,
       limit: options.limit,
     })
-    write(options.json ? toJson(data) : formatDuplicates(data))
+    write(options.json
+      ? toJson(data)
+      : formatDuplicates(data))
     return
   }
 
@@ -97,7 +101,9 @@ export async function runReport(options: RunReportOptions): Promise<void> {
       limit: options.limit,
       includeWorkspace: options.includeWorkspace,
     })
-    write(options.json ? toJson(data) : formatSizes(data))
+    write(options.json
+      ? toJson(data)
+      : formatSizes(data))
     return
   }
 
@@ -115,9 +121,13 @@ export async function runReport(options: RunReportOptions): Promise<void> {
     latestOnly: options.latestOnly,
     latestVersionOf: pkg => pkg.resolved.npmMetaLatest?.version,
   })
-  const limited = options.limit && options.limit > 0 ? groups.slice(0, options.limit) : groups
+  const limited = options.limit && options.limit > 0
+    ? groups.slice(0, options.limit)
+    : groups
   const dto = limited.map(toMaintainersGroupDto)
-  write(options.json ? toJson(dto) : formatMaintainers(dto))
+  write(options.json
+    ? toJson(dto)
+    : formatMaintainers(dto))
 }
 
 function toJson(data: unknown): string {
@@ -125,5 +135,7 @@ function toJson(data: unknown): string {
 }
 
 function write(text: string): void {
-  process.stdout.write(text.endsWith('\n') ? text : `${text}\n`)
+  process.stdout.write(text.endsWith('\n')
+    ? text
+    : `${text}\n`)
 }

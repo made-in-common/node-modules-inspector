@@ -11,8 +11,12 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Namespaced: Story = { args: { cluster: 'catalog:frontend' } }
-export const Plain: Story = { args: { cluster: 'workspace' } }
+export const Namespaced: Story = {
+  args: { cluster: 'catalog:frontend' },
+}
+export const Plain: Story = {
+  args: { cluster: 'workspace' },
+}
 
 export const Gallery: Story = {
   render: () => ({

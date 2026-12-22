@@ -64,7 +64,9 @@ async function fetchBatch(
         }
         if ('publishedAt' in result && result.publishedAt) {
           missingSpecs.delete(spec)
-          await Promise.allSettled([onResult(result)])
+          await Promise.allSettled([
+            onResult(result),
+          ])
         }
       })),
     )
@@ -116,8 +118,12 @@ export async function getPackagesNpmMeta(
 
   // Computed fresh on every read (never persisted) so a cache entry written
   // before this signal existed still gets a correct, up-to-date score.
-  for (const [spec, meta] of map)
-    map.set(spec, { ...meta, supplyChainScore: getSupplyChainScore(meta) })
+  for (const [spec, meta] of map) {
+    map.set(spec, {
+      ...meta,
+      supplyChainScore: getSupplyChainScore(meta),
+    })
+  }
 
   return map
 }
@@ -181,8 +187,12 @@ export async function getPackagesNpmMetaLatest(
 
   // Computed fresh on every read (never persisted) so a cache entry written
   // before this signal existed still gets a correct, up-to-date score.
-  for (const [name, meta] of map)
-    map.set(name, { ...meta, supplyChainScore: getSupplyChainScore(meta) })
+  for (const [name, meta] of map) {
+    map.set(name, {
+      ...meta,
+      supplyChainScore: getSupplyChainScore(meta),
+    })
+  }
 
   return map
 }

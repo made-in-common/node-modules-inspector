@@ -313,7 +313,9 @@ describe('getPackageInstallSize', () => {
 
   it('returns zero size for missing directories (ENOENT) and rethrows unreadable subdirectory errors', async () => {
     const dir = makeTempDir()
-    expect(await getPackageInstallSize(createPkg({ filepath: join(dir, 'does-not-exist') }))).toEqual({
+    expect(await getPackageInstallSize(createPkg({
+      filepath: join(dir, 'does-not-exist'),
+    }))).toEqual({
       bytes: 0,
       categories: {},
     })
@@ -358,7 +360,9 @@ describe('resolvePackage', () => {
 
   it('handles uninstalled optional packages (missing package.json)', async () => {
     const dir = makeTempDir()
-    const pkg = createPkg({ filepath: join(dir, 'missing-pkg') })
+    const pkg = createPkg({
+      filepath: join(dir, 'missing-pkg'),
+    })
     const resolved = await resolvePackage('pnpm', pkg, { cwd: dir })
 
     expect(resolved.filepath).toBe('')

@@ -11,7 +11,13 @@ type Mode = 'light' | 'dark'
 const MODES: Mode[] = ['light', 'dark']
 
 // The five nav-rail routes (see `packages/node-modules-inspector/src/app/components/panel/Nav.vue`).
-const PAGES = ['/grid/depth', '/graph', '/chart', '/report', '/compare'] as const
+const PAGES = [
+  '/grid/depth',
+  '/graph',
+  '/chart',
+  '/report',
+  '/compare',
+] as const
 
 const navLink = (href: string) => `a[href^="${href}"]`
 

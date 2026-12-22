@@ -25,6 +25,16 @@ export default defineNuxtConfig({
     '@nuxt/eslint',
     'nuxt-eslint-auto-explicit-import',
     './app/modules/webcontainer',
+    // Workaround: `@nuxt/cli@4.2` clears `.nuxt/` after `loadNuxt()` (where `@nuxt/eslint`
+    // writes `eslint.config.mjs`), and Nuxt 5's `buildNuxt()` does not fire `builder:generateApp`
+    // during `_prepare`, leaving `.nuxt/eslint.config.mjs` missing after `nuxi prepare`.
+    (_, nuxt) => {
+      if (nuxt.options._prepare) {
+        nuxt.hook('prepare:types', async () => {
+          await nuxt.callHook('builder:generateApp')
+        })
+      }
+    },
   ],
 
   alias: {
@@ -63,6 +73,7 @@ export default defineNuxtConfig({
   experimental: {
     typedPages: true,
     clientNodeCompat: true,
+    runtimeBaseURL: true,
   },
 
   future: {
@@ -178,7 +189,9 @@ export default defineNuxtConfig({
       ],
     },
     plugins: [
-      NUXT_DEBUG_BUILD ? Inspect({ build: true }) as any : undefined,
+      NUXT_DEBUG_BUILD
+        ? Inspect({ build: true }) as any
+        : undefined,
     ],
   },
 

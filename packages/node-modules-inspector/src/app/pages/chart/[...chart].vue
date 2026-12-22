@@ -35,7 +35,13 @@ const nodeSelected = shallowRef<ChartNode | undefined>(undefined)
 const location = window.location
 
 type ColoringMode = 'spectrum' | 'module' | 'age' | 'duplicated' | 'supply-chain'
-const COLORING_MODES = ['spectrum', 'module', 'age', 'duplicated', 'supply-chain'] as const
+const COLORING_MODES = [
+  'spectrum',
+  'module',
+  'age',
+  'duplicated',
+  'supply-chain',
+] as const
 
 // The coloring mode is persisted in the query string (URL hash) so that it can
 // be shared/bookmarked. Default (`spectrum`) is stored as an empty string to
@@ -47,7 +53,9 @@ const coloringMode = computed<ColoringMode>({
       : 'spectrum') as ColoringMode
   },
   set(value) {
-    query.chartColoring = value === 'spectrum' ? '' : value
+    query.chartColoring = value === 'spectrum'
+      ? ''
+      : value
   },
 })
 
@@ -118,7 +126,9 @@ const highlightName = computed(() => {
 
 // The publish time of the currently hovered package, if known.
 const hoverPublishTime = computed(() =>
-  nodeHover.value?.meta ? getPublishTime(nodeHover.value.meta) : null,
+  nodeHover.value?.meta
+    ? getPublishTime(nodeHover.value.meta)
+    : null,
 )
 
 // All resolved versions of the hovered package (only meaningful when > 1),
@@ -127,7 +137,9 @@ const hoverVersions = computed(() => {
   const meta = nodeHover.value?.meta
   if (!meta)
     return []
-  return [...(payloads.filtered.versions.get(meta.name) ?? [])]
+  return [
+    ...(payloads.filtered.versions.get(meta.name) ?? []),
+  ]
     .sort((a, b) => compareSemver(a.version, b.version))
 })
 
@@ -152,7 +164,10 @@ const legend = computed<{ background: string, label: string }[] | undefined>(() 
         { background: MODULE_TYPES_COLOR.faux, label: 'FAUX' },
         { background: MODULE_TYPES_COLOR.bin, label: 'BIN' },
         { background: MODULE_TYPES_COLOR.dts, label: 'DTS' },
-        { background: MODULE_TYPES_COLOR.other(), label: 'OTHER' },
+        {
+          background: MODULE_TYPES_COLOR.other(),
+          label: 'OTHER',
+        },
       ]
     case 'age':
       return [
@@ -404,7 +419,9 @@ const options = computed<GraphBaseOptions<PackageNode | undefined>>(() => {
         return
       ctx.save()
       const hue = duplicatedHue.value.get(name)
-      const color = hue !== undefined ? `hsl(${hue}, 100%, ${isDark.value ? 62 : 45}%)` : HIGHLIGHT_COLOR
+      const color = hue !== undefined
+        ? `hsl(${hue}, 100%, ${isDark.value ? 62 : 45}%)`
+        : HIGHLIGHT_COLOR
       ctx.strokeStyle = color
       const anchor = Array.from(nodes).find(item => item.node === nodeHover.value)
       if (anchor) {
@@ -469,12 +486,20 @@ function getConnectorBetweenBoxes(source: Box, target: Box): [start: Point, end:
   // Parameterize the center-to-center segment from 0 (source) to 1 (target),
   // then keep only the part between the two rectangle boundaries.
   const sourceEdge = Math.min(
-    deltaX === 0 ? Infinity : Math.abs(sourceWidth / 2 / deltaX),
-    deltaY === 0 ? Infinity : Math.abs(sourceHeight / 2 / deltaY),
+    deltaX === 0
+      ? Infinity
+      : Math.abs(sourceWidth / 2 / deltaX),
+    deltaY === 0
+      ? Infinity
+      : Math.abs(sourceHeight / 2 / deltaY),
   )
   const targetEdge = 1 - Math.min(
-    deltaX === 0 ? Infinity : Math.abs(targetWidth / 2 / deltaX),
-    deltaY === 0 ? Infinity : Math.abs(targetHeight / 2 / deltaY),
+    deltaX === 0
+      ? Infinity
+      : Math.abs(targetWidth / 2 / deltaX),
+    deltaY === 0
+      ? Infinity
+      : Math.abs(targetHeight / 2 / deltaY),
   )
 
   // Nested, overlapping, or touching boxes have no visible gap to connect.
@@ -511,7 +536,9 @@ watch(
     }
 
     nextTick(() => {
-      const selected = selectedNode.value ? tree.value.map.get(selectedNode.value) || null : null
+      const selected = selectedNode.value
+        ? tree.value.map.get(selectedNode.value) || null
+        : null
       if (selected)
         selectNode(selected, false)
     })
@@ -528,7 +555,12 @@ watch(
 )
 
 watch(
-  [coloringMode, highlightName, duplicatedHue, isDark],
+  [
+    coloringMode,
+    highlightName,
+    duplicatedHue,
+    isDark,
+  ],
   () => {
     graph.value?.invalidate()
   },

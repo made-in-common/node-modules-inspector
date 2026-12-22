@@ -33,5 +33,7 @@ export function computeInstallSizes(
   }
 
   entries.sort((a, b) => b.bytes - a.bytes)
-  return limit > 0 ? entries.slice(0, limit) : entries
+  return limit > 0
+    ? entries.slice(0, limit)
+    : entries
 }

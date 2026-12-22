@@ -16,7 +16,12 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: isCI ? 1 : 0,
-  reporter: isCI ? [['list'], ['github']] : 'list',
+  reporter: isCI
+    ? [
+        ['list'],
+        ['github'],
+      ]
+    : 'list',
   timeout: 60_000,
   expect: {
     timeout: 15_000,

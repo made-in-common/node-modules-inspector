@@ -17,8 +17,14 @@ test/e2e/.fixtures
 test/e2e/.results
 playwright-report
 
-# Agent skills from npm packages (managed by skills-npm)
-**/skills/npm-*
-
 # Copied at publish time from root /skills/ by scripts/copy-skills.mjs
 packages/node-modules-inspector/skills/
+
+# skills:start
+/.agents/skills/devframe
+/.agents/skills/fast-npm-meta
+/.agents/skills/node-modules-inspector
+/.claude/skills/devframe
+/.claude/skills/fast-npm-meta
+/.claude/skills/node-modules-inspector
+# skills:end

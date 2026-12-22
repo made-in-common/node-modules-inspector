@@ -77,11 +77,13 @@
     "idb-keyval": "catalog:frontend",
     "modern-screenshot": "catalog:frontend",
     "nanovis": "catalog:frontend",
+    "nitro": "catalog:bundling",
     "reka-ui": "catalog:frontend",
     "rollup": "catalog:bundling",
     "storybook": "catalog:storybook",
     "theme-vitesse": "catalog:frontend",
     "vite-hot-client": "catalog:frontend",
-    "vue-afloat": "catalog:frontend"
+    "vue-afloat": "catalog:frontend",
+    "vue-router": "catalog:frontend"
   }
 }

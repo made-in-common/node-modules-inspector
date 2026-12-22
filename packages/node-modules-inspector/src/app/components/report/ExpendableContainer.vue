@@ -25,7 +25,9 @@ const reverse = defineModel<boolean>('reverse', {
   default: false,
 })
 
-const resolvedTitle = computed(() => Array.isArray(props.title) ? reverse.value ? props.title[1] : props.title[0] : props.title)
+const resolvedTitle = computed(() => Array.isArray(props.title)
+  ? reverse.value ? props.title[1] : props.title[0]
+  : props.title)
 
 function toReversed<T>(arr: T[]): T[] {
   if ('toReversed' in arr) {
@@ -39,7 +41,9 @@ function toReversed<T>(arr: T[]): T[] {
 
 const top = computed(() => {
   const list = props.list
-  return (reverse.value ? toReversed(list) : list).slice(0, count.value)
+  return (reverse.value
+    ? toReversed(list)
+    : list).slice(0, count.value)
 })
 </script>
 

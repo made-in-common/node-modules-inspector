@@ -105,7 +105,9 @@ async function _fetchPublintMessages(pkg: PackageNode): Promise<PublintMessage[]
       spec: pkg.spec,
       filepath: pkg.filepath,
     })
-    rawPublintMessages.value.set(pkg.spec, result ? Object.freeze(result) : null)
+    rawPublintMessages.value.set(pkg.spec, result
+      ? Object.freeze(result)
+      : null)
     return result
   }
   return null

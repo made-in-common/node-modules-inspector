@@ -16,15 +16,22 @@ import { createInspectorRpcHandlers } from '../rpc/handlers'
 
 const rpc = createInspectorRpcHandlers({
   cwd: process.cwd(),
-  storageNpmMeta: createStorage<NpmMeta>({ driver: driverMemory() }),
-  storageNpmMetaLatest: createStorage<NpmMetaLatest>({ driver: driverMemory() }),
+  storageNpmMeta: createStorage<NpmMeta>({
+    driver: driverMemory(),
+  }),
+  storageNpmMetaLatest: createStorage<NpmMetaLatest>({
+    driver: driverMemory(),
+  }),
   mode: 'dev',
 })
 
 async function run() {
   // eslint-disable-next-line unimport/auto-insert
   const heartbeat = setInterval(() => {
-    console.log(WEBCONTAINER_STDOUT_PREFIX + structuredCloneStringify({ status: 'heartbeat', heartbeat: Date.now() }))
+    console.log(WEBCONTAINER_STDOUT_PREFIX + structuredCloneStringify({
+      status: 'heartbeat',
+      heartbeat: Date.now(),
+    }))
   }, 100)
 
   try {

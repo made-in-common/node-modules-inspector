@@ -12,15 +12,21 @@ function makeNode(
   } = {},
 ): PackageNodeRaw {
   const atIdx = spec.lastIndexOf('@')
-  const name = atIdx > 0 ? spec.slice(0, atIdx) : spec
-  const version = atIdx > 0 ? spec.slice(atIdx + 1) : '1.0.0'
+  const name = atIdx > 0
+    ? spec.slice(0, atIdx)
+    : spec
+  const version = atIdx > 0
+    ? spec.slice(atIdx + 1)
+    : '1.0.0'
   return {
     name,
     version,
     spec,
     filepath: `/fake/${spec}`,
     dependencies: new Set(opts.dependencies ?? []),
-    peerDependencies: opts.peerDependencies ? new Set(opts.peerDependencies) : undefined,
+    peerDependencies: opts.peerDependencies
+      ? new Set(opts.peerDependencies)
+      : undefined,
     clusters: new Set(opts.clusters ?? []),
     workspace: opts.workspace,
   }
@@ -38,7 +44,9 @@ function makeRaw(nodes: PackageNodeRaw[]): ListPackageDependenciesRawResult {
 }
 
 function sorted(set: Set<string> | undefined): string[] {
-  return set ? [...set].sort() : []
+  return set
+    ? [...set].sort()
+    : []
 }
 
 describe('populateRawResult', () => {
@@ -46,10 +54,21 @@ describe('populateRawResult', () => {
     // Deliberately insert deep/leaf nodes BEFORE workspace root to verify order independence
     const raw = makeRaw([
       makeNode('leaf@1.0.0'),
-      makeNode('mid@1.0.0', { dependencies: ['leaf@1.0.0'] }),
-      makeNode('a@1.0.0', { dependencies: ['leaf@1.0.0', 'mid@1.0.0'], clusters: ['dep:prod'] }),
-      makeNode('b@1.0.0', { dependencies: ['leaf@1.0.0'], clusters: ['dep:dev'] }),
-      makeNode('root@0.0.0', { dependencies: ['a@1.0.0', 'b@1.0.0'], workspace: true }),
+      makeNode('mid@1.0.0', {
+        dependencies: ['leaf@1.0.0'],
+      }),
+      makeNode('a@1.0.0', {
+        dependencies: ['leaf@1.0.0', 'mid@1.0.0'],
+        clusters: ['dep:prod'],
+      }),
+      makeNode('b@1.0.0', {
+        dependencies: ['leaf@1.0.0'],
+        clusters: ['dep:dev'],
+      }),
+      makeNode('root@0.0.0', {
+        dependencies: ['a@1.0.0', 'b@1.0.0'],
+        workspace: true,
+      }),
     ])
 
     const res = populateRawResult(raw)
@@ -67,18 +86,40 @@ describe('populateRawResult', () => {
 
     expect(sorted(leaf.shallowestDependent)).toEqual(['a@1.0.0', 'b@1.0.0'])
     expect(sorted(leaf.dependents)).toEqual(['a@1.0.0', 'b@1.0.0', 'mid@1.0.0'])
-    expect(sorted(leaf.flatDependents)).toEqual(['a@1.0.0', 'b@1.0.0', 'mid@1.0.0', 'root@0.0.0'])
-    expect(sorted(root.flatDependencies)).toEqual(['a@1.0.0', 'b@1.0.0', 'leaf@1.0.0', 'mid@1.0.0'])
+    expect(sorted(leaf.flatDependents)).toEqual([
+      'a@1.0.0',
+      'b@1.0.0',
+      'mid@1.0.0',
+      'root@0.0.0',
+    ])
+    expect(sorted(root.flatDependencies)).toEqual([
+      'a@1.0.0',
+      'b@1.0.0',
+      'leaf@1.0.0',
+      'mid@1.0.0',
+    ])
     expect(sorted(leaf.flatClusters)).toEqual(['dep:dev', 'dep:prod'])
   })
 
   it('handles 3-node cycles and self-loops without infinite recursion', () => {
     const raw = makeRaw([
-      makeNode('root@0.0.0', { dependencies: ['a@1.0.0', 'self@1.0.0'], workspace: true }),
-      makeNode('a@1.0.0', { dependencies: ['b@1.0.0'], clusters: ['dep:prod'] }),
-      makeNode('b@1.0.0', { dependencies: ['c@1.0.0'] }),
-      makeNode('c@1.0.0', { dependencies: ['a@1.0.0'] }),
-      makeNode('self@1.0.0', { dependencies: ['self@1.0.0'] }),
+      makeNode('root@0.0.0', {
+        dependencies: ['a@1.0.0', 'self@1.0.0'],
+        workspace: true,
+      }),
+      makeNode('a@1.0.0', {
+        dependencies: ['b@1.0.0'],
+        clusters: ['dep:prod'],
+      }),
+      makeNode('b@1.0.0', {
+        dependencies: ['c@1.0.0'],
+      }),
+      makeNode('c@1.0.0', {
+        dependencies: ['a@1.0.0'],
+      }),
+      makeNode('self@1.0.0', {
+        dependencies: ['self@1.0.0'],
+      }),
     ])
 
     const res = populateRawResult(raw)
@@ -94,7 +135,12 @@ describe('populateRawResult', () => {
 
     expect(sorted(a.shallowestDependent)).toEqual(['root@0.0.0'])
     expect(sorted(a.flatDependencies)).toEqual(['a@1.0.0', 'b@1.0.0', 'c@1.0.0'])
-    expect(sorted(a.flatDependents)).toEqual(['a@1.0.0', 'b@1.0.0', 'c@1.0.0', 'root@0.0.0'])
+    expect(sorted(a.flatDependents)).toEqual([
+      'a@1.0.0',
+      'b@1.0.0',
+      'c@1.0.0',
+      'root@0.0.0',
+    ])
     expect(sorted(c.flatClusters)).toEqual(['dep:prod'])
 
     expect(sorted(self.flatDependencies)).toEqual(['self@1.0.0'])
@@ -104,10 +150,23 @@ describe('populateRawResult', () => {
 
   it('propagates clusters only from non-workspace nodes and stops at workspace boundaries', () => {
     const raw = makeRaw([
-      makeNode('ws-root@0.0.0', { dependencies: ['a@1.0.0'], clusters: ['ws-only'], workspace: true }),
-      makeNode('a@1.0.0', { dependencies: ['ws-child@0.0.0', 'b@1.0.0'], clusters: ['dep:prod'] }),
-      makeNode('ws-child@0.0.0', { dependencies: ['c@1.0.0'], workspace: true }),
-      makeNode('b@1.0.0', { dependencies: ['d@1.0.0'], clusters: ['catalog:default'] }),
+      makeNode('ws-root@0.0.0', {
+        dependencies: ['a@1.0.0'],
+        clusters: ['ws-only'],
+        workspace: true,
+      }),
+      makeNode('a@1.0.0', {
+        dependencies: ['ws-child@0.0.0', 'b@1.0.0'],
+        clusters: ['dep:prod'],
+      }),
+      makeNode('ws-child@0.0.0', {
+        dependencies: ['c@1.0.0'],
+        workspace: true,
+      }),
+      makeNode('b@1.0.0', {
+        dependencies: ['d@1.0.0'],
+        clusters: ['catalog:default'],
+      }),
       makeNode('c@1.0.0'),
       makeNode('d@1.0.0'),
     ])
@@ -123,15 +182,22 @@ describe('populateRawResult', () => {
 
   it('excludes peer edges from flatDependencies/depth/clusters while keeping dependents and flagging peer-only orphans', () => {
     const raw = makeRaw([
-      makeNode('root@0.0.0', { dependencies: ['plugin@1.0.0'], workspace: true }),
+      makeNode('root@0.0.0', {
+        dependencies: ['plugin@1.0.0'],
+        workspace: true,
+      }),
       makeNode('plugin@1.0.0', {
         dependencies: ['framework@1.0.0'],
         peerDependencies: ['framework@1.0.0'],
         clusters: ['dep:prod'],
       }),
-      makeNode('framework@1.0.0', { dependencies: ['core@1.0.0'] }),
+      makeNode('framework@1.0.0', {
+        dependencies: ['core@1.0.0'],
+      }),
       makeNode('core@1.0.0'),
-      makeNode('extraneous@1.0.0', { dependencies: ['missing@9.9.9'] }),
+      makeNode('extraneous@1.0.0', {
+        dependencies: ['missing@9.9.9'],
+      }),
     ])
 
     const res = populateRawResult(raw)
@@ -165,10 +231,21 @@ describe('populateRawResult', () => {
 
   it('propagates transitive dependents across chained peer edges without leaking flatDependencies', () => {
     const raw = makeRaw([
-      makeNode('root@0.0.0', { dependencies: ['a@1.0.0'], workspace: true }),
-      makeNode('a@1.0.0', { dependencies: ['b@1.0.0'], peerDependencies: ['b@1.0.0'] }),
-      makeNode('b@1.0.0', { dependencies: ['c@1.0.0'], peerDependencies: ['c@1.0.0'] }),
-      makeNode('c@1.0.0', { dependencies: ['d@1.0.0'] }),
+      makeNode('root@0.0.0', {
+        dependencies: ['a@1.0.0'],
+        workspace: true,
+      }),
+      makeNode('a@1.0.0', {
+        dependencies: ['b@1.0.0'],
+        peerDependencies: ['b@1.0.0'],
+      }),
+      makeNode('b@1.0.0', {
+        dependencies: ['c@1.0.0'],
+        peerDependencies: ['c@1.0.0'],
+      }),
+      makeNode('c@1.0.0', {
+        dependencies: ['d@1.0.0'],
+      }),
       makeNode('d@1.0.0'),
     ])
 
@@ -176,6 +253,11 @@ describe('populateRawResult', () => {
     expect(sorted(res.packages.get('a@1.0.0')!.flatDependencies)).toEqual([])
     expect(sorted(res.packages.get('b@1.0.0')!.flatDependencies)).toEqual([])
     expect(sorted(res.packages.get('c@1.0.0')!.flatDependencies)).toEqual(['d@1.0.0'])
-    expect(sorted(res.packages.get('d@1.0.0')!.flatDependents)).toEqual(['a@1.0.0', 'b@1.0.0', 'c@1.0.0', 'root@0.0.0'])
+    expect(sorted(res.packages.get('d@1.0.0')!.flatDependents)).toEqual([
+      'a@1.0.0',
+      'b@1.0.0',
+      'c@1.0.0',
+      'root@0.0.0',
+    ])
   })
 })

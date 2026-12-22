@@ -18,7 +18,9 @@ describe('addPackagesNpmVulnerabilityMeta', () => {
   })
 
   it('does not retry per-package for safe packages absent from bulk response', async () => {
-    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverMemory() })
+    const storageNpmMeta = createStorage<NpmMeta>({
+      driver: driverMemory(),
+    })
     const specs: string[] = []
     for (let i = 0; i < 150; i++) {
       const spec = `safe-pkg-${i}@1.0.0`
@@ -37,7 +39,9 @@ describe('addPackagesNpmVulnerabilityMeta', () => {
   })
 
   it('sends unmangled scoped package names and matches scoped advisories', async () => {
-    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverMemory() })
+    const storageNpmMeta = createStorage<NpmMeta>({
+      driver: driverMemory(),
+    })
     const scopedSpec = '@babel/traverse@7.20.0'
     const unscopedSpec = 'lodash@4.17.20'
     await storageNpmMeta.setItem(scopedSpec, { publishedAt: 1700000000000 })
@@ -93,21 +97,25 @@ describe('addPackagesNpmVulnerabilityMeta', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
 
-    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverMemory() })
+    const storageNpmMeta = createStorage<NpmMeta>({
+      driver: driverMemory(),
+    })
     await storageNpmMeta.setItem('vuln@1.0.0', { publishedAt: 1700000000000 })
     await storageNpmMeta.setItem('safe@1.0.0', { publishedAt: 1700000000000 })
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(createJsonResponse({
-        vuln: [{
-          id: '1',
-          url: 'https://github.com/advisories/GHSA-1',
-          title: 'Vuln 1',
-          severity: 'high',
-          vulnerable_versions: '<2.0.0',
-          cwe: [],
-          cvss: {},
-        }],
+        vuln: [
+          {
+            id: '1',
+            url: 'https://github.com/advisories/GHSA-1',
+            title: 'Vuln 1',
+            severity: 'high',
+            vulnerable_versions: '<2.0.0',
+            cwe: [],
+            cvss: {},
+          },
+        ],
       }))
       .mockResolvedValueOnce(createJsonResponse({}))
 
@@ -127,7 +135,9 @@ describe('addPackagesNpmVulnerabilityMeta', () => {
   })
 
   it('retries individual specs only when a batch request fails and awaits storage writes', async () => {
-    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverMemory() })
+    const storageNpmMeta = createStorage<NpmMeta>({
+      driver: driverMemory(),
+    })
     await storageNpmMeta.setItem('a@1.0.0', { publishedAt: 1700000000000 })
     await storageNpmMeta.setItem('b@1.0.0', { publishedAt: 1700000000000 })
 
@@ -140,15 +150,17 @@ describe('addPackagesNpmVulnerabilityMeta', () => {
         return new Response('Internal Server Error', { status: 500 })
       if ('a' in body) {
         return createJsonResponse({
-          a: [{
-            id: '1',
-            url: 'https://github.com/advisories/GHSA-a',
-            title: 'Issue A',
-            severity: 'moderate',
-            vulnerable_versions: '<2.0.0',
-            cwe: [],
-            cvss: {},
-          }],
+          a: [
+            {
+              id: '1',
+              url: 'https://github.com/advisories/GHSA-a',
+              title: 'Issue A',
+              severity: 'moderate',
+              vulnerable_versions: '<2.0.0',
+              cwe: [],
+              cvss: {},
+            },
+          ],
         })
       }
       return createJsonResponse({})
@@ -174,7 +186,9 @@ describe('addPackagesNpmVulnerabilityMeta', () => {
   })
 
   it('does not repeat HTTP requests when storage.setItem rejects', async () => {
-    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverMemory() })
+    const storageNpmMeta = createStorage<NpmMeta>({
+      driver: driverMemory(),
+    })
     await storageNpmMeta.setItem('a@1.0.0', { publishedAt: 1700000000000 })
     await storageNpmMeta.setItem('b@1.0.0', { publishedAt: 1700000000000 })
 
@@ -192,7 +206,9 @@ describe('addPackagesNpmVulnerabilityMeta', () => {
   })
 
   it('skips caching and preserves existing vulnerability when advisory evaluation throws', async () => {
-    const storageNpmMeta = createStorage<NpmMeta>({ driver: driverMemory() })
+    const storageNpmMeta = createStorage<NpmMeta>({
+      driver: driverMemory(),
+    })
     const existingVuln = {
       title: 'Existing advisory',
       url: 'https://github.com/advisories/GHSA-existing',
@@ -204,15 +220,17 @@ describe('addPackagesNpmVulnerabilityMeta', () => {
     })
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => createJsonResponse({
-      pkg: [{
-        id: '1',
-        url: 'https://github.com/advisories/GHSA-bad',
-        title: 'Malformed payload',
-        severity: 'critical',
-        vulnerable_versions: null,
-        cwe: [],
-        cvss: {},
-      }],
+      pkg: [
+        {
+          id: '1',
+          url: 'https://github.com/advisories/GHSA-bad',
+          title: 'Malformed payload',
+          severity: 'critical',
+          vulnerable_versions: null,
+          cwe: [],
+          cvss: {},
+        },
+      ],
     }))
 
     await addPackagesNpmVulnerabilityMeta(['pkg@1.0.0'], { storageNpmMeta })
