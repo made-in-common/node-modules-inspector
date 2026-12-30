@@ -82,7 +82,6 @@
     "rollup": "catalog:bundling",
     "storybook": "catalog:storybook",
     "theme-vitesse": "catalog:frontend",
-    "vite-hot-client": "catalog:frontend",
     "vue-afloat": "catalog:frontend",
     "vue-router": "catalog:frontend"
   }

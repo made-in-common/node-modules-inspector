@@ -97,7 +97,6 @@ catalogs:
     nanovis: ^1.1.0
     reka-ui: ^2.12.0
     theme-vitesse: ^1.0.0
-    vite-hot-client: ^2.2.0
     vue-afloat: ^0.2.0
     vue-router: ^5.7.6
   icons:
