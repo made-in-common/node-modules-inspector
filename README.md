@@ -136,7 +136,7 @@ Input/output JSON Schemas are auto-derived from the underlying valibot definitio
 
 ## License
 
-[MIT](./LICENSE) License © [Anthony Fu](https://github.com/antfu)
+[MIT](./LICENSE.md) License © [Anthony Fu](https://github.com/antfu)
 
 <!-- Badges -->
 
