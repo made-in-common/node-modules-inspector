@@ -1,3 +1,5 @@
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 ![Logo](./packages/node-modules-inspector/src/public/favicon.svg)
 
 # Node Modules Inspector
